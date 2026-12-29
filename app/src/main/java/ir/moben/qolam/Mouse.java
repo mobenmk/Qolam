@@ -1,0 +1,53 @@
+package ir.moben.qolam;
+import android.accessibilityservice.GestureDescription; import android.content.Context; import android.graphics.*;
+import android.view.*; import android.webkit.*; import android.widget.Toast;
+
+class Mouse {
+  static Mouse on;
+  final Hands hands; final WindowManager wm; WebView web; View dot; WindowManager.LayoutParams at; int color = 0xFF007AFF, size;
+  Mouse(Hands h) {
+    hands = h; wm = h.getSystemService(WindowManager.class);
+    size = (int)(36 * h.getResources().getDisplayMetrics().density);
+    web = new WebView(h); Magic.setup(web);
+    web.addJavascriptInterface(new Object() {
+      @JavascriptInterface public void ev(String type, float x, float y) { web.post(() -> event(type, x, y)); }
+    }, "H");
+    wm.addView(web, params(2, 2));
+    dot = new View(h) {
+      Paint p = new Paint(1);
+      protected void onDraw(Canvas c) {
+        float m = getWidth()/2f;
+        p.setColor(color & 0x55FFFFFF); c.drawCircle(m, m, m, p);
+        p.setColor(-1); c.drawCircle(m, m, m*0.42f, p);
+        p.setColor(color); c.drawCircle(m, m, m*0.3f, p);
+      }
+    };
+    at = params(size, size); wm.addView(dot, at);
+    web.loadUrl("https://app.local/mouse.html");
+  }
+  WindowManager.LayoutParams params(int w, int h) {
+    WindowManager.LayoutParams l = new WindowManager.LayoutParams(w, h, 2032, 8|16|256|512, -3);
+    l.gravity = Gravity.TOP | Gravity.LEFT; l.layoutInDisplayCutoutMode = 3; l.setFitInsetsTypes(0); return l;
+  }
+  void event(String type, float x, float y) {
+    if (on != this) return;
+    Rect r = wm.getMaximumWindowMetrics().getBounds();
+    float px = Math.min(r.width()-2, x*r.width()), py = Math.min(r.height()-2, y*r.height());
+    if (type.equals("ready")) Toast.makeText(hands, "موس آماده‌ست: ☝️ حرکت، ✊ کلیک، 🖐 نگه داشتن، ✌️ اسکرول", 1).show();
+    else if (type.startsWith("error")) Toast.makeText(hands, type, 1).show();
+    else if (type.equals("move")) { color = 0xFF007AFF; place(px, py); }
+    else if (type.equals("click")) { color = 0xFF34C759; place(px, py); press(px, py, px, py, 60); }
+    else if (type.equals("hold")) { color = 0xFFFF9500; place(px, py); press(px, py, px, py, 800); }
+    else if (type.equals("scroll")) { float m = r.height()/2f; press(r.width()/2f, m, r.width()/2f, m + y*r.height()*0.3f, 220); }
+  }
+  void place(float x, float y) { at.x = (int)x - size/2; at.y = (int)y - size/2; wm.updateViewLayout(dot, at); dot.invalidate(); }
+  void press(float x, float y, float x2, float y2, long ms) {
+    Path p = new Path(); p.moveTo(x, y); if (x != x2 || y != y2) p.lineTo(x2, y2);
+    hands.dispatchGesture(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p, 0, ms)).build(), null, null);
+  }
+  static void start(Hands h) { if (on == null) on = new Mouse(h); }
+  static void stop() {
+    if (on == null) return;
+    on.wm.removeView(on.dot); on.wm.removeView(on.web); on.web.destroy(); on = null;
+  }
+}

@@ -8,6 +8,10 @@ public class Magic extends Activity {
     getWindow().addFlags(128);
     getWindow().getDecorView().setSystemUiVisibility(5894);
     web = new WebView(this); setContentView(web);
+    setup(web);
+    web.loadUrl("https://app.local/index.html");
+  }
+  static void setup(WebView web) {
     web.getSettings().setJavaScriptEnabled(true);
     web.getSettings().setMediaPlaybackRequiresUserGesture(false);
     web.setWebChromeClient(new WebChromeClient() {
@@ -18,11 +22,10 @@ public class Magic extends Activity {
         if (!"app.local".equals(r.getUrl().getHost())) return null;
         String p = r.getUrl().getPath().substring(1);
         String type = p.endsWith("html") ? "text/html" : p.endsWith("js") || p.endsWith("mjs") ? "text/javascript" : p.endsWith("wasm") ? "application/wasm" : "application/octet-stream";
-        try { return new WebResourceResponse(type, "UTF-8", getAssets().open("magic/" + p)); }
+        try { return new WebResourceResponse(type, "UTF-8", web.getContext().getAssets().open("magic/" + p)); }
         catch (Exception e) { return null; }
       }
     });
-    web.loadUrl("https://app.local/index.html");
   }
   protected void onStop() { super.onStop(); finish(); }
   protected void onDestroy() { web.destroy(); super.onDestroy(); }

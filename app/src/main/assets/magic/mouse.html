@@ -1,0 +1,31 @@
+<!doctype html><video muted playsinline style="width:2px;height:2px"></video>
+<script type="module">
+import {HandLandmarker,FilesetResolver} from './vision_bundle.mjs';
+const v=document.querySelector('video');
+// One-Euro filter: steady when still, quick when moving
+function euro(){let x,dx=0,t0;const al=(c,dt)=>1/(1+1/(6.283*c*dt));return(val,t)=>{if(x===undefined){t0=t;return x=val}
+ const dt=Math.max(.001,(t-t0)/1000);t0=t;dx+=((val-x)/dt-dx)*al(1,dt);return x+=(val-x)*al(1.2+8*Math.abs(dx),dt)}}
+const fx=euro(),fy=euro();
+const up=(w,i)=>{const a=w[i-3],b=w[i-2],c=w[i],u=[b.x-a.x,b.y-a.y,b.z-a.z],q=[c.x-b.x,c.y-b.y,c.z-b.z];
+ return (u[0]*q[0]+u[1]*q[1]+u[2]*q[2])/(Math.hypot(...u)*Math.hypot(...q))>.5};
+try{
+ v.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:1280,height:720,frameRate:30}});await v.play();
+ const f=await FilesetResolver.forVisionTasks('./wasm');
+ const make=delegate=>HandLandmarker.createFromOptions(f,{baseOptions:{modelAssetPath:'./hand.task',delegate},runningMode:'VIDEO',numHands:1,minHandDetectionConfidence:.65,minHandPresenceConfidence:.65,minTrackingConfidence:.65});
+ const hl=await make('GPU').catch(()=>make('CPU'));
+ H.ev('ready',0,0);
+ let last=-1,seen='',n=0,state='',hist=[],sy=0;
+ setInterval(()=>{if(v.currentTime==last)return;last=v.currentTime;
+  const t=performance.now(),r=hl.detectForVideo(v,t),h=r.landmarks[0];if(!h){seen=state='';return}
+  const w=r.worldLandmarks[0],o=[8,12,16,20].map(i=>up(w,i)),c=o.filter(x=>x).length;
+  const now=c==0?'fist':c==4?'open':o[0]&&c==1?'point':o[0]&&o[1]&&c==2?'two':'';
+  if(now==seen)n++;else{seen=now;n=0}
+  const clamp=a=>Math.max(0,Math.min(1,a));
+  if(now=='point'){const x=fx(clamp((1-h[8].x-.5)*1.7+.5),t),y=fy(clamp((h[8].y-.45)*1.7+.5),t);hist.push([x,y]);if(hist.length>6)hist.shift();H.ev('move',x,y)}
+  if(n==1&&now&&now!=state){
+   if((now=='fist'||now=='open')&&hist.length){const p=hist[0];H.ev(now=='fist'?'click':'hold',p[0],p[1])}
+   if(now=='two')sy=h[9].y;state=now}
+  if(state=='two'&&now=='two'&&Math.abs(h[9].y-sy)>.1){H.ev('scroll',.5,h[9].y<sy?-1:1);sy=h[9].y}
+ },33);
+}catch(e){H.ev('error: '+e.message,0,0)}
+</script>

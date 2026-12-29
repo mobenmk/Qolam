@@ -241,7 +241,10 @@ public class GholamService extends Service implements RecognitionListener {
     a.dispatchMediaKeyEvent(new android.view.KeyEvent(0, key)); a.dispatchMediaKeyEvent(new android.view.KeyEvent(1, key));
   }
   boolean extra(String s) {
-    if (s.matches("(.* )?(راد|رعد)( .*)?") && !c(s,"ببند")) { go(new Intent(this, Magic.class)); talk("magic"); return true; }
+    if (s.matches("(.* )?(موس|ماوس|موز)( .*)?")) {
+      if (c(s,"ببند","خاموش","قطع","بسه")) Mouse.stop(); else if (ready()) Mouse.start(Hands.me);
+      talk("ok"); return true; }
+    if (s.matches("(.* )?(راد|رعد)( .*)?") && !c(s,"ببند")) { Mouse.stop(); go(new Intent(this, Magic.class)); talk("magic"); return true; }
     if (game == 1) {
       String[] items = {"سنگ","کاغذ","قیچی"};
       for (int u = 0; u < 3; u++) if (s.contains(items[u])) {
@@ -285,7 +288,7 @@ public class GholamService extends Service implements RecognitionListener {
     return false;
   }
   void openCamera() {
-    camOpen = true;
+    camOpen = true; Mouse.stop();
     try { startActivity(new Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
     catch (Exception e) { camOpen = false; onError(e); }
   }
@@ -310,7 +313,7 @@ public class GholamService extends Service implements RecognitionListener {
   public void onTimeout() {}
   public void onError(Exception e) { say("خطا: " + e.getMessage()); }
   public void onDestroy() {
-    dead = true; h.removeCallbacks(alive); unregisterReceiver(battery); self = null; running = false; say("خاموش"); h.removeCallbacksAndMessages(null); robot.remove();
+    dead = true; Mouse.stop(); h.removeCallbacks(alive); unregisterReceiver(battery); self = null; running = false; say("خاموش"); h.removeCallbacksAndMessages(null); robot.remove();
     if (speech != null) { speech.stop(); speech.shutdown(); }
     if (lock.isHeld()) lock.release();
   }
