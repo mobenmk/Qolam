@@ -30,6 +30,13 @@ jobs:
             fi
             test -s $f
           done < voice.txt
+      - name: Magic hand
+        run: |
+          D=app/src/main/assets/magic
+          npm pack @mediapipe/tasks-vision@0.10.14
+          tar xzf mediapipe-tasks-vision-0.10.14.tgz
+          cp -r package/vision_bundle.mjs package/wasm $D/
+          curl -fL -o $D/hand.task https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task
       - run: gradle assembleDebug
       - uses: actions/upload-artifact@v4
         with: {name: qolam-apk, path: app/build/outputs/apk/debug/*.apk}

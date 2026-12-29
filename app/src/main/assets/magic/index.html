@@ -1,0 +1,49 @@
+<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{margin:0;background:#070812;overflow:hidden;color:#fff;font-family:sans-serif}canvas{position:fixed;inset:0}video{position:fixed;right:10px;bottom:10px;width:90px;border-radius:14px;transform:scaleX(-1);opacity:.7}p{position:fixed;top:30px;width:100%;text-align:center}</style>
+<canvas></canvas><video muted playsinline></video><p dir="rtl">در حال آماده شدن…</p>
+<script type="module">
+import {HandLandmarker,FilesetResolver} from './vision_bundle.mjs';
+const cv=document.querySelector('canvas'),g=cv.getContext('2d'),v=document.querySelector('video'),msg=document.querySelector('p');
+const W=cv.width=innerWidth,H=cv.height=innerHeight,N=450;
+const P=[...Array(N)].map((_,i)=>({x:Math.random()*W,y:Math.random()*H,vx:0,vy:0,i}));
+let mode='idle',cx=W/2,cy=H/2,facing='user';
+function draw(t){
+ g.globalCompositeOperation='source-over';g.fillStyle='rgba(7,8,18,.3)';g.fillRect(0,0,W,H);
+ g.globalCompositeOperation='lighter';g.lineWidth=2;
+ for(const p of P){
+  const a=p.i/N*6.283*7+t/700,r=p.i%60;let tx,ty,k=.012;
+  if(mode=='fist'){tx=cx+Math.cos(a)*r;ty=cy+Math.sin(a)*r;k=.03}
+  else if(mode=='open'){tx=cx+Math.cos(a)*(120+r);ty=cy+Math.sin(a)*(120+r)}
+  else if(mode=='two'){tx=cx+Math.cos(a)*(70+r/4);ty=cy+Math.sin(a)*(70+r/4);k=.025}
+  else if(mode=='point'){tx=cx+Math.cos(a)*r/3;ty=cy+Math.sin(a)*r/3;k=.004+p.i/N*.03}
+  if(mode=='rock'){p.vx*=.9;p.vy+=.5+(p.i%5)/10;if(p.y>H){p.y=-Math.random()*H/2;p.x=Math.random()*W;p.vy=4}}
+  else if(mode=='idle'){p.vx+=Math.cos(a)*.05;p.vy+=Math.sin(a)*.05;p.vx*=.98;p.vy*=.98}
+  else{p.vx=(p.vx+(tx-p.x)*k)*.86;p.vy=(p.vy+(ty-p.y)*k)*.86}
+  p.x+=p.vx;p.y+=p.vy;
+  const s=Math.hypot(p.vx,p.vy)||1,L=8+Math.min(s,20);
+  g.strokeStyle=p.i%3?'#5dff9a':'#ffd54a';g.beginPath();g.moveTo(p.x,p.y);g.lineTo(p.x-p.vx/s*L,p.y-p.vy/s*L);g.stroke();
+ }
+ requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+async function cam(){v.srcObject?.getTracks().forEach(x=>x.stop());
+ v.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing,width:480,height:640}});await v.play();
+ v.style.transform=facing=='user'?'scaleX(-1)':'none'}
+onclick=()=>{facing=facing=='user'?'environment':'user';cam()};
+const d=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+try{
+ await cam();
+ const f=await FilesetResolver.forVisionTasks('./wasm');
+ const make=delegate=>HandLandmarker.createFromOptions(f,{baseOptions:{modelAssetPath:'./hand.task',delegate},runningMode:'VIDEO',numHands:1});
+ const hl=await make('GPU').catch(()=>make('CPU'));
+ msg.textContent='دستت رو نشون بده';let last=-1;
+ setInterval(()=>{if(v.currentTime==last)return;last=v.currentTime;
+  const h=hl.detectForVideo(v,performance.now()).landmarks[0];
+  if(!h){mode='idle';return}
+  const up=[8,12,16,20].map(i=>d(h[i],h[0])>d(h[i-2],h[0])*1.1),n=up.filter(x=>x).length;
+  mode=n==0?'fist':up[0]&&up[3]&&n==2?'rock':up[0]&&up[1]&&n==2?'two':up[0]&&n==1?'point':'open';
+  const q=h[mode=='point'?8:9];cx=(facing=='user'?1-q.x:q.x)*W;cy=q.y*H;
+  msg.textContent={fist:'✊ گوی',open:'🖐 حلقه',two:'✌️ حلقه‌ی کوچک',point:'☝️ دنبالم بیا',rock:'🤟 باران شمشیر'}[mode];
+ },50);
+}catch(e){msg.textContent='خطا: '+e.message}
+</script>
