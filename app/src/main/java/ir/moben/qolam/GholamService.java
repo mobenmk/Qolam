@@ -5,9 +5,9 @@ import org.json.JSONObject; import org.vosk.*; import org.vosk.android.*; import
 
 public class GholamService extends Service implements RecognitionListener {
   static boolean running; static String status = "خاموش"; static Runnable ui;
-  Model model; SpeechService speech; Robot robot; boolean awake, busy, dead, camOpen; static GholamService self; PowerManager.WakeLock lock;
+  Model model; SpeechService speech; Robot robot; boolean awake, busy, dead, camOpen, typing; String raw = ""; static GholamService self; PowerManager.WakeLock lock;
   Handler h = new Handler(Looper.getMainLooper());
-  Runnable sleep = () -> { awake = false; if (!camOpen) robot.hide(); };
+  Runnable sleep = () -> { awake = false; typing = false; if (!camOpen) robot.hide(); };
   public IBinder onBind(Intent i) { return null; }
   public int onStartCommand(Intent i, int f, int id) { return START_STICKY; }
   void say(String s) { status = s; if (ui != null) ui.run(); }
@@ -29,10 +29,11 @@ public class GholamService extends Service implements RecognitionListener {
   void heard(String json, String field) {
     if (busy) return;
     String s;
-    try { s = norm(new JSONObject(json).optString(field)); } catch (Exception e) { return; }
+    try { raw = new JSONObject(json).optString(field).trim(); s = norm(raw); } catch (Exception e) { return; }
     boolean end = field.equals("text");
     if (s.isEmpty() || (!end && s.equals(last))) return;
     last = s; h.removeCallbacks(pending);
+    if (typing) { if (end) { dictate(s); last = ""; } else stay(); return; }
     if (end) { process(s); last = ""; return; }
     if (awake || camOpen || named(s)) {
       robot.show();
@@ -51,6 +52,12 @@ public class GholamService extends Service implements RecognitionListener {
   }
   void stay() { h.removeCallbacks(sleep); h.postDelayed(sleep, 30000); }
   boolean command(String s, boolean called) {
+    if (called && s.contains("بنویس")) {
+      typing = true; awake = true; robot.show(); stay();
+      type(raw.substring(raw.indexOf("بنویس") + 5)); return true;
+    }
+    if (called && s.contains("بفرست")) { send(); finish("ok", null); return true; }
+    if (called && s.contains("پاک کن")) { erase(s); finish("ok", null); return true; }
     boolean cam = has(s,"دوربین","دور بین","دربین","دوبین","کمره","کامره");
     if (called && has(s,"بخواب","بخاب","خاموش شو","خاموش شه")) { camOpen = false; finish("bye", this::stopSelf); return true; }
     if (has(s,"ببند","بسته","بند کن")) {
@@ -73,6 +80,7 @@ public class GholamService extends Service implements RecognitionListener {
       finish("ok", null); return true;
     }
     if (cam) { openCamera(); finish("ok", null); return true; }
+    if (s.matches(".*(باز|واز) ?(کن|کو).*")) { openApp(s); return true; }
     return false;
   }
   void go(Intent i) { try { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception e) { onError(e); } }
@@ -112,6 +120,49 @@ public class GholamService extends Service implements RecognitionListener {
       if (card < sims.size()) b.putParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, sims.get(card));
       t.placeCall(number, b);
     } catch (SecurityException e) { onError(e); }
+  }
+  void dictate(String s) {
+    say("تایپ: " + raw); stay();
+    int words = s.split(" ").length;
+    if (words <= 3 && has(s,"وایسا","وایستا","صبر کن","تمام")) { typing = false; finish("ok", null); return; }
+    if (words <= 6 && s.contains("پاک کن")) { erase(s); return; }
+    String t = raw.replaceFirst("^(غلام )?(بنویس)? ?", "");
+    if (s.endsWith("بفرست")) {
+      type(t.substring(0, Math.max(0, t.lastIndexOf("بفرست"))));
+      typing = false; h.postDelayed(() -> { send(); finish("ok", null); }, 400); return;
+    }
+    type(t);
+  }
+  boolean ready() { if (Hands.me != null) return true; say("دسترس‌پذیری غلام را خاموش و روشن کن"); return false; }
+  void type(String t) { if (!t.trim().isEmpty() && ready() && !Hands.me.type(t.trim())) say("اول روی کادر نوشتن بزن"); }
+  void send() { if (ready() && !Hands.me.send()) say("دکمه‌ی ارسال پیدا نشد"); }
+  void erase(String s) {
+    String[] nums = {"یک","دو","سه","چهار","پنج","شش","هفت","هشت","نه","ده"};
+    int n = 1;
+    for (String w : s.split(" ")) for (int i = 0; i < nums.length; i++) if (w.equals(nums[i]) || w.equals("" + (i+1))) n = i+1;
+    if (w6(s)) n = 6;
+    if (ready()) Hands.me.erase(s.contains("همه") ? 100000 : n);
+  }
+  boolean w6(String s) { return s.contains("شیش"); }
+  void openApp(String s) {
+    StringBuilder b = new StringBuilder();
+    for (String w : s.split(" "))
+      if (!named(w) && !w.matches("باز|واز|کن|کو|کنی|رو|را|برنامه|اپ|لطفا|یه")) b.append(w).append(' ');
+    String q = b.toString().trim();
+    String[] map = {"ایمو","imo","واتساپ","whatsapp","واتس اپ","whatsapp","تلگرام","telegram","اینستا","instagram","اینستاگرام","instagram","یوتیوب","youtube","کروم","chrome","گالری","gallery","تنظیمات","settings","فیسبوک","facebook","تیک تاک","musically","ترموکس","termux","پلی استور","vending","ماشین حساب","calculator","ساعت","clock","موزیک","music","گیت هاب","github","روبیکا","rubika","ایتا","eitaa","نقشه","maps","پیام","messag"};
+    String token = null;
+    for (int i = 0; i < map.length; i += 2) if (q.equals(map[i])) token = map[i+1];
+    android.content.pm.PackageManager pm = getPackageManager();
+    String pick = null; int best = 0;
+    for (android.content.pm.ResolveInfo a : pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)) {
+      String label = norm(a.loadLabel(pm).toString()).toLowerCase(), pkg = a.activityInfo.packageName.toLowerCase();
+      int sc = q.isEmpty() ? 0 : label.equals(q) ? 9 : token != null && label.equals(token) ? 8
+        : token != null && (label.contains(token) || pkg.contains(token)) ? 6
+        : q.length() > 2 && label.contains(q) ? 5 : Names.score(q, label);
+      if (sc > best) { best = sc; pick = a.activityInfo.packageName; }
+    }
+    if (pick == null || best < 2) { say("برنامه پیدا نشد: " + q); finish("noapp", null); return; }
+    camOpen = false; go(pm.getLaunchIntentForPackage(pick)); finish("ok", null);
   }
   void openCamera() {
     camOpen = true;
