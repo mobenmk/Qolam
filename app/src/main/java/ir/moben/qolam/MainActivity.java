@@ -40,7 +40,7 @@ public class MainActivity extends Activity {
   }
   boolean xiaomi() { return Build.MANUFACTURER.equalsIgnoreCase("Xiaomi"); }
   String missing() {
-    if (checkSelfPermission("android.permission.RECORD_AUDIO") != 0) return "میکروفون";
+    for (String x : new String[]{"android.permission.RECORD_AUDIO","android.permission.READ_CONTACTS","android.permission.CALL_PHONE"}) if (checkSelfPermission(x) != 0) return "میکروفون، مخاطبین و تماس";
     if (!Settings.canDrawOverlays(this)) return "نمایش روی برنامه‌ها";
     String a = Settings.Secure.getString(getContentResolver(), "enabled_accessibility_services");
     if (a == null || !a.contains(getPackageName())) return "دسترس‌پذیری (غلام را روشن کن)";
@@ -49,7 +49,7 @@ public class MainActivity extends Activity {
     return null;
   }
   void ask(String need) {
-    if (need.equals("میکروفون")) requestPermissions(new String[]{"android.permission.RECORD_AUDIO","android.permission.POST_NOTIFICATIONS"},1);
+    if (need.startsWith("میکروفون")) requestPermissions(new String[]{"android.permission.RECORD_AUDIO","android.permission.READ_CONTACTS","android.permission.CALL_PHONE","android.permission.POST_NOTIFICATIONS"},1);
     else if (need.startsWith("نمایش")) startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, me()));
     else if (need.startsWith("دسترس")) startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
     else if (need.startsWith("باتری")) startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, me()));

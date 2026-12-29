@@ -12,18 +12,18 @@ public class Hands extends AccessibilityService {
   }
   public void onInterrupt() {}
   void shoot() {
-    AccessibilityNodeInfo root = getRootInActiveWindow();
-    if (root == null || !String.valueOf(root.getPackageName()).toLowerCase().contains("camera")) return;
-    if (click(root)) return;
     Rect r = getSystemService(WindowManager.class).getMaximumWindowMetrics().getBounds();
-    Path path = new Path(); path.moveTo(r.width()/2f, r.height()*0.87f);
-    dispatchGesture(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(path,0,60)).build(), null, null);
+    float x = r.width()/2f, y = r.height()*0.87f;
+    Rect found = find(getRootInActiveWindow());
+    if (found != null) { x = found.centerX(); y = found.centerY(); }
+    Path path = new Path(); path.moveTo(x, y);
+    dispatchGesture(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(path,0,80)).build(), null, null);
   }
-  boolean click(AccessibilityNodeInfo n) {
-    if (n == null) return false;
+  Rect find(AccessibilityNodeInfo n) {
+    if (n == null) return null;
     String d = String.valueOf(n.getContentDescription()).toLowerCase();
-    if (n.isClickable() && (d.contains("shutter") || d.contains("take photo") || d.contains("take picture"))) return n.performAction(AccessibilityNodeInfo.ACTION_CLICK);
-    for (int i=0;i<n.getChildCount();i++) if (click(n.getChild(i))) return true;
-    return false;
+    if (d.contains("shutter") || d.contains("take photo") || d.contains("take picture")) { Rect b = new Rect(); n.getBoundsInScreen(b); return b; }
+    for (int i=0;i<n.getChildCount();i++) { Rect b = find(n.getChild(i)); if (b != null) return b; }
+    return null;
   }
 }
