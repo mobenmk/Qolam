@@ -34,7 +34,7 @@ public class Robot extends View {
     float w = (28 + 28*o)*u, top = 2*u, bottom = top + (28 + 40*o)*u;
     p.setColor(0xFF000000); c.drawRoundRect(cx-w/2, top, cx+w/2, bottom, 24*u, 24*u, p);
     if (o > 0.6f) {
-      float eye = t % 3200 < 140 ? 1 : 6, y = bottom - 24*u;
+      float eye = t % 3200 < 140 ? 1 : 6, y = bottom - 24*u; cx += (float)Math.sin(t/900.0)*3*u;
       int color = mood == 1 ? 0xFF5CFF9D : mood == 2 ? 0xFFFF3B30 : 0xFF40E0FF;
       if (mood == 2) cx += u * (float)Math.sin(t/25.0) * 2;
       p.setColor(color);
