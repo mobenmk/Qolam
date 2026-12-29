@@ -20,11 +20,12 @@ jobs:
           echo v2 > app/src/main/assets/model-fa/uuid
       - name: Gholam voice
         run: |
-          pip install piper-tts==1.3.0
-          U=https://huggingface.co/rhasspy/piper-voices/resolve/main/fa/fa_IR/amir/medium
-          curl -fL -o v.onnx $U/fa_IR-amir-medium.onnx
-          curl -fL -o v.onnx.json $U/fa_IR-amir-medium.onnx.json
-          while IFS="|" read -r n t; do echo "$t" | python -m piper -m v.onnx --length-scale 1.0 -f app/src/main/assets/$n.wav; done < voice.txt
+          pip install edge-tts
+          while IFS="|" read -r n t; do
+            f=app/src/main/assets/$n.mp3
+            for i in 1 2 3 4 5; do edge-tts --voice fa-IR-FaridNeural --text "$t" --write-media $f && break; sleep 10; done
+            test -s $f
+          done < voice.txt
       - run: gradle assembleDebug
       - uses: actions/upload-artifact@v4
         with: {name: qolam-apk, path: app/build/outputs/apk/debug/*.apk}

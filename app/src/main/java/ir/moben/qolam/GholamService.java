@@ -1,6 +1,6 @@
 package ir.moben.qolam;
 import android.app.*; import android.content.Intent; import android.content.res.AssetFileDescriptor;
-import android.media.MediaPlayer; import android.net.Uri; import android.database.Cursor; import android.provider.ContactsContract.CommonDataKinds.Phone; import android.hardware.camera2.CameraManager; import android.os.*; import android.provider.MediaStore;
+import android.media.MediaPlayer; import android.net.Uri; import android.telecom.*; import android.database.Cursor; import android.provider.ContactsContract.CommonDataKinds.Phone; import android.hardware.camera2.CameraManager; import android.os.*; import android.provider.MediaStore;
 import org.json.JSONObject; import org.vosk.*; import org.vosk.android.*; import org.vosk.android.RecognitionListener;
 
 public class GholamService extends Service implements RecognitionListener {
@@ -77,9 +77,15 @@ public class GholamService extends Service implements RecognitionListener {
   }
   void go(Intent i) { try { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception e) { onError(e); } }
   void call(String s) {
-    StringBuilder q = new StringBuilder();
+    int sim = -1;
+    String line = "(سیم ?کارت|سیم|خط) ?";
+    if (s.matches(".*" + line + "(دوم|دو|2|۲).*")) sim = 1;
+    else if (s.matches(".*" + line + "(اول|یک|یه|1|۱).*")) sim = 0;
+    s = s.replaceAll("(از |با )?" + line + "(دوم|دو|اول|یک|یه|1|2|۱|۲)", " ");
+    StringBuilder q = new StringBuilder(); boolean skipped = false;
     for (String w : s.split(" "))
-      if (!named(w) && !w.matches("زنگ|بزن|بزنی|بزنید|به|تماس|بگیر|با|رو|را|برای|برا|یک|یه")) q.append(w).append(' ');
+      if (!skipped && named(w)) skipped = true;
+      else if (!w.isEmpty() && !w.matches("زنگ|بزن|بزنی|بزنید|به|تماس|بگیر|با|رو|را|برای|برا|یک|یه")) q.append(w).append(' ');
     String want = q.toString().trim();
     if (want.isEmpty()) { say("به کی زنگ بزنم؟"); finish("who", null); return; }
     String number = null, found = ""; int best = 0, count = 0;
@@ -95,7 +101,17 @@ public class GholamService extends Service implements RecognitionListener {
     say("تماس با " + found);
     boolean sure = best >= 2 && count == 1;
     Intent i = new Intent(sure ? Intent.ACTION_CALL : Intent.ACTION_DIAL, Uri.fromParts("tel", number, null));
-    finish(sure ? "call" : "check", () -> { go(i); stay(); });
+    int card = sim;
+    finish(sure ? "call" : "check", () -> { if (sure && card >= 0) callWith(i.getData(), card); else go(i); stay(); });
+  }
+  void callWith(Uri number, int card) {
+    try {
+      TelecomManager t = getSystemService(TelecomManager.class);
+      java.util.List<PhoneAccountHandle> sims = t.getCallCapablePhoneAccounts();
+      Bundle b = new Bundle();
+      if (card < sims.size()) b.putParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, sims.get(card));
+      t.placeCall(number, b);
+    } catch (SecurityException e) { onError(e); }
   }
   void openCamera() {
     camOpen = true;
@@ -110,10 +126,9 @@ public class GholamService extends Service implements RecognitionListener {
   void play(String file, Runnable then) {
     busy = true; robot.talking = true; if (speech != null) speech.setPause(true);
     Runnable resume = () -> { busy = false; robot.talking = false; if (speech != null) { speech.reset(); speech.setPause(false); } then.run(); };
-    try (AssetFileDescriptor a = getAssets().openFd(file + ".wav")) {
+    try (AssetFileDescriptor a = getAssets().openFd(file + ".mp3")) {
       MediaPlayer p = new MediaPlayer(); p.setDataSource(a.getFileDescriptor(), a.getStartOffset(), a.getLength());
-      p.prepare(); p.setOnCompletionListener(x -> { x.release(); resume.run(); });
-      p.setPlaybackParams(p.getPlaybackParams().setPitch(1.1f)); p.start();
+      p.prepare(); p.setOnCompletionListener(x -> { x.release(); resume.run(); }); p.start();
     } catch (Exception e) { onError(e); h.post(resume); }
   }
   public void onPartialResult(String s) { heard(s,"partial"); }

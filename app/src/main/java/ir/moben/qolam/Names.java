@@ -23,7 +23,11 @@ class Names {
   }
   static int score(String want, String name) {
     if (name.equalsIgnoreCase(want)) return 4;
-    String w = bones(want); if (w.isEmpty()) return 0;
+    String low = "|" + name.toLowerCase().trim() + "|";
+    for (String g : new String[]{"|my mom|mom|mum|mother|مامان|مادر|مام|مای مام|مای مامی|", "|dad|daddy|my dad|father|بابا|پدر|دد|مای دد|"})
+      if (g.contains("|" + want + "|") && g.contains(low)) return 3;
+    if (want.length() > 3 && name.contains(want)) return 2;
+    String w = bones(want); if (w.length() < 2) return 0;
     if (bones(name).equals(w)) return 3;
     int best = 0;
     for (String part : name.split(" ")) {
