@@ -9,7 +9,7 @@ const fx=euro(),fy=euro();
 const up=(w,i)=>{const a=w[i-3],b=w[i-2],c=w[i],u=[b.x-a.x,b.y-a.y,b.z-a.z],q=[c.x-b.x,c.y-b.y,c.z-b.z];
  return (u[0]*q[0]+u[1]*q[1]+u[2]*q[2])/(Math.hypot(...u)*Math.hypot(...q))>.5};
 try{
- v.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:1280,height:720,frameRate:30}});await v.play();
+ v.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:640,height:480,frameRate:30}});await v.play();
  const f=await FilesetResolver.forVisionTasks('./wasm');
  const make=delegate=>HandLandmarker.createFromOptions(f,{baseOptions:{modelAssetPath:'./hand.task',delegate},runningMode:'VIDEO',numHands:1,minHandDetectionConfidence:.65,minHandPresenceConfidence:.65,minTrackingConfidence:.65});
  const hl=await make('GPU').catch(()=>make('CPU'));

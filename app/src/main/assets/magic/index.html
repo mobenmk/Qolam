@@ -4,24 +4,23 @@
 <script type="module">
 import {HandLandmarker,FilesetResolver} from './vision_bundle.mjs';
 const cv=document.querySelector('canvas'),g=cv.getContext('2d'),v=document.querySelector('video'),msg=document.querySelector('p');
-const R=Math.min(devicePixelRatio,1.5),W=cv.width=innerWidth*R,H=cv.height=innerHeight*R,U=Math.min(W,H)/400,N=1300,TAU=6.2832,rnd=Math.random;
+const R=1,W=cv.width=innerWidth*R,H=cv.height=innerHeight*R,U=Math.min(W,H)/400,K=.55,N=600,TAU=6.2832,rnd=Math.random;
 function sprite(color,sword){const c=document.createElement('canvas');c.width=64;c.height=24;const x=c.getContext('2d');
  const gr=x.createLinearGradient(0,0,64,0);gr.addColorStop(0,'transparent');gr.addColorStop(.7,color);gr.addColorStop(1,'#fff');
  x.shadowColor=color;x.shadowBlur=8;x.fillStyle=gr;x.beginPath();x.moveTo(2,12);x.lineTo(50,9);x.lineTo(62,12);x.lineTo(50,15);x.fill();
  if(sword){x.fillStyle=color;x.fillRect(22,5,3,14);x.fillRect(12,11,11,2)}return c}
 const colors=['#35ff8a','#b8ff4a','#ffd23f','#3fffe0'],streak=colors.map(c=>sprite(c)),swords=colors.map(c=>sprite(c,true));
 const P=[...Array(N)].map((_,i)=>({x:rnd()*W,y:rnd()*H,vx:0,vy:0,u:i/N,r:rnd(),s:.35+rnd()*.65,c:rnd()*4|0}));
-const stars=[...Array(160)].map(()=>[rnd()*W,rnd()*H,rnd()*2*R,rnd()*TAU]);
+const stars=[...Array(60)].map(()=>[rnd()*W,rnd()*H,rnd()*2*R,rnd()*TAU]);
 let mode='idle',cx=W/2,cy=H/2,sx=cx,sy=cy,size=1,waves=[],trail=[],seen='',count=0;
 function frame(ms){const t=ms/1000;
  g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation='source-over';g.globalAlpha=1;g.fillStyle='rgba(8,10,24,.38)';g.fillRect(0,0,W,H);
  g.globalCompositeOperation='lighter';
  for(const s of stars){g.globalAlpha=.3+.3*Math.sin(t*2+s[3]);g.fillStyle='#9cf';g.fillRect(s[0],s[1],s[2],s[2])}
- sx+=(cx-sx)*.25;sy+=(cy-sy)*.25;trail.unshift([sx,sy]);if(trail.length>70)trail.pop();
- const S=U*size;
- if(mode!='idle'&&mode!='rock'){const gl=g.createRadialGradient(sx,sy,0,sx,sy,170*S);gl.addColorStop(0,'rgba(60,255,140,.16)');gl.addColorStop(1,'transparent');g.globalAlpha=1;g.fillStyle=gl;g.fillRect(0,0,W,H)}
- if(mode=='rock')for(let k=0;k<3;k++){g.globalAlpha=.8-k*.22;g.strokeStyle='#ffd98a';g.lineWidth=(4-k)*R;g.shadowColor='#fa3';g.shadowBlur=20;
-  g.beginPath();g.ellipse(W*(.3+.25*k),H*(.1+.03*k),W*.3,H*.035,Math.sin(t+k)*.25,t*2+k,t*2+k+4.6);g.stroke();g.shadowBlur=0}
+ sx+=(cx-sx)*.6;sy+=(cy-sy)*.6;trail.unshift([sx,sy]);if(trail.length>30)trail.pop();
+ const S=U*size*K;
+ if(mode=='rock')for(let k=0;k<3;k++){g.globalAlpha=.8-k*.22;g.strokeStyle='#ffd98a';g.lineWidth=(4-k)*R;
+  g.beginPath();g.ellipse(W*(.3+.25*k),H*(.1+.03*k),W*.3,H*.035,Math.sin(t+k)*.25,t*2+k,t*2+k+4.6);g.stroke()}
  for(const p of P){let tx,ty,k=.02,depth=1,ang=null;const a=p.u*TAU*13;
   if(mode=='open'){const q=a+t*.9,r=(70+p.r*75+8*Math.sin(t*3+a*3))*S;tx=sx+Math.cos(q)*r;ty=sy+Math.sin(q)*r;k=.035;ang=q+.45}
   else if(mode=='fist'){const z=1-2*p.u,m=Math.sqrt(1-z*z),q=p.u*N*2.39996+t*2.2,X=Math.cos(q)*m,Z=Math.sin(q)*m,Y=z*.92-Z*.38,D=z*.38+Z*.92;
@@ -30,11 +29,11 @@ function frame(ms){const t=ms/1000;
   else if(mode=='two'){const h=trail[Math.min(trail.length-1,p.u*trail.length|0)],w=(8+p.u*55)*S;tx=h[0]+Math.cos(a+t*5)*w*p.r;ty=h[1]+Math.sin(a*2+t*4)*w*p.r;k=.045;depth=1.2-p.u*.6}
   if(mode=='rock'){p.vx*=.9;p.vy+=(-(3+p.s*9)*U-p.vy)*.08;if(p.y<-40){p.y=H+rnd()*H*.3;p.x=rnd()*W}ang=-1.5708;depth=p.s}
   else if(mode=='idle'){const f=Math.sin(p.y/(90*R)+t*.5)+Math.cos(p.x/(110*R)-t*.4);p.vx=p.vx*.96+Math.cos(f*2)*.08*U;p.vy=p.vy*.96+Math.sin(f*2)*.08*U;depth=p.s*.7}
-  else{p.vx=(p.vx+(tx-p.x)*k*p.s)*.84;p.vy=(p.vy+(ty-p.y)*k*p.s)*.84}
+  else{const e=k*3*(.55+p.s*.45);p.vx=(p.vx+(tx-p.x)*e)*.72;p.vy=(p.vy+(ty-p.y)*e)*.72}
   p.x+=p.vx;p.y+=p.vy;
   if(mode=='idle'){p.x=(p.x+W)%W;p.y=(p.y+H)%H}
   if(mode=='idle'&&p.u>.35)continue;
-  const q=ang??Math.atan2(p.vy,p.vx),z=U*depth*(.3+Math.min(Math.hypot(p.vx,p.vy)/(40*U),.25))*(mode=='rock'?1.5:1),C=Math.cos(q)*z,Sn=Math.sin(q)*z;
+  const q=ang??Math.atan2(p.vy,p.vx),z=U*.7*depth*(.3+Math.min(Math.hypot(p.vx,p.vy)/(40*U),.25))*(mode=='rock'?1.5:1),C=Math.cos(q)*z,Sn=Math.sin(q)*z;
   g.globalAlpha=Math.max(.12,Math.min(1,depth));g.setTransform(C,Sn,-Sn,C,p.x,p.y);g.drawImage((mode=='rock'?swords:streak)[p.c],-32,-12);
  }
  g.setTransform(1,0,0,1,0,0);
@@ -46,7 +45,7 @@ requestAnimationFrame(frame);
 function burst(){waves.push({x:sx,y:sy,r:10});for(const p of P){const q=rnd()*TAU,f=(8+rnd()*25)*U;p.vx+=Math.cos(q)*f;p.vy+=Math.sin(q)*f}}
 const d=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 try{
- v.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:1280,height:720,frameRate:30}});await v.play();
+ v.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:640,height:480,frameRate:30}});await v.play();
  const f=await FilesetResolver.forVisionTasks('./wasm');
  const make=delegate=>HandLandmarker.createFromOptions(f,{baseOptions:{modelAssetPath:'./hand.task',delegate},runningMode:'VIDEO',numHands:1,minHandDetectionConfidence:.65,minHandPresenceConfidence:.65,minTrackingConfidence:.65});
  const hl=await make('GPU').catch(()=>make('CPU'));
@@ -57,10 +56,10 @@ try{
   const palm=d(h[0],h[9]),up=[8,12,16,20].map(i=>{const a=w[i-3],b=w[i-2],c=w[i],u=[b.x-a.x,b.y-a.y,b.z-a.z],q=[c.x-b.x,c.y-b.y,c.z-b.z];return (u[0]*q[0]+u[1]*q[1]+u[2]*q[2])/(Math.hypot(...u)*Math.hypot(...q))>.5}),n=up.filter(x=>x).length;
   const now=d(h[4],h[8])<palm*.3&&up[1]&&up[2]?'pinch':n==0?'fist':up[0]&&up[3]&&n==2?'rock':up[0]&&up[1]&&n==2?'two':up[0]&&n==1?'point':'open';
   if(now==seen)count++;else{seen=now;count=0}
-  if(count==2){if(now=='pinch')burst();else if(now!=mode){mode=now;waves.push({x:sx,y:sy,r:10})}}
+  if(count==1){if(now=='pinch')burst();else if(now!=mode){mode=now;waves.push({x:sx,y:sy,r:10})}}
   const j=h[mode=='point'||mode=='two'?8:9];
   cx=Math.max(0,Math.min(1,(1-j.x-.5)*1.5+.5))*W;cy=Math.max(0,Math.min(1,(j.y-.5)*1.4+.5))*H;
-  size+=(Math.max(.6,Math.min(1.6,palm*4.5))-size)*.2;
- },33);
+  size+=(Math.max(.7,Math.min(1.15,palm*4))-size)*.3;
+ },45);
 }catch(e){msg.textContent='خطا: '+e.message}
 </script>
