@@ -1,9 +1,9 @@
 <!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>body{margin:0;background:#080a18;overflow:hidden}canvas{position:fixed;inset:0;width:100%;height:100%}video{position:fixed;width:1px;height:1px;opacity:0}p{position:fixed;bottom:20px;width:100%;text-align:center;color:#f88}</style>
-<canvas></canvas><video muted playsinline></video><p></p>
+<canvas></canvas><p></p>
 <script type="module">
-import {HandLandmarker,FilesetResolver} from './vision_bundle.mjs';
-const cv=document.querySelector('canvas'),g=cv.getContext('2d'),v=document.querySelector('video'),msg=document.querySelector('p');
+import {track} from './hand.mjs';
+const cv=document.querySelector('canvas'),g=cv.getContext('2d'),msg=document.querySelector('p');
 const R=1,W=cv.width=innerWidth*R,H=cv.height=innerHeight*R,U=Math.min(W,H)/400,K=.55,N=600,TAU=6.2832,rnd=Math.random;
 function sprite(color,sword){const c=document.createElement('canvas');c.width=64;c.height=24;const x=c.getContext('2d');
  const gr=x.createLinearGradient(0,0,64,0);gr.addColorStop(0,'transparent');gr.addColorStop(.7,color);gr.addColorStop(1,'#fff');
@@ -43,23 +43,10 @@ function frame(ms){const t=ms/1000;
 }
 requestAnimationFrame(frame);
 function burst(){waves.push({x:sx,y:sy,r:10});for(const p of P){const q=rnd()*TAU,f=(8+rnd()*25)*U;p.vx+=Math.cos(q)*f;p.vy+=Math.sin(q)*f}}
-const d=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-try{
- v.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:640,height:480,frameRate:30}});await v.play();
- const f=await FilesetResolver.forVisionTasks('./wasm');
- const make=delegate=>HandLandmarker.createFromOptions(f,{baseOptions:{modelAssetPath:'./hand.task',delegate},runningMode:'VIDEO',numHands:1,minHandDetectionConfidence:.65,minHandPresenceConfidence:.65,minTrackingConfidence:.65});
- const hl=await make('GPU').catch(()=>make('CPU'));
- let last=-1,lost=0;
- setInterval(()=>{if(v.currentTime==last)return;last=v.currentTime;
-  const res=hl.detectForVideo(v,performance.now()),h=res.landmarks[0],w=res.worldLandmarks[0];
-  if(!h){if(++lost>8)mode='idle';return}lost=0;
-  const palm=d(h[0],h[9]),up=[8,12,16,20].map(i=>{const a=w[i-3],b=w[i-2],c=w[i],u=[b.x-a.x,b.y-a.y,b.z-a.z],q=[c.x-b.x,c.y-b.y,c.z-b.z];return (u[0]*q[0]+u[1]*q[1]+u[2]*q[2])/(Math.hypot(...u)*Math.hypot(...q))>.5}),n=up.filter(x=>x).length;
-  const now=d(h[4],h[8])<palm*.3&&up[1]&&up[2]?'pinch':n==0?'fist':up[0]&&up[3]&&n==2?'rock':up[0]&&up[1]&&n==2?'two':up[0]&&n==1?'point':'open';
-  if(now==seen)count++;else{seen=now;count=0}
-  if(count==1){if(now=='pinch')burst();else if(now!=mode){mode=now;waves.push({x:sx,y:sy,r:10})}}
-  const j=h[mode=='point'||mode=='two'?8:9];
-  cx=Math.max(0,Math.min(1,(1-j.x-.5)*1.5+.5))*W;cy=Math.max(0,Math.min(1,(j.y-.5)*1.4+.5))*H;
-  size+=(Math.max(.7,Math.min(1.15,palm*4))-size)*.3;
- },45);
-}catch(e){msg.textContent='خطا: '+e.message}
+track(h=>{
+ if(!h){mode='idle';seen='';return}
+ if(h.g!=seen){seen=h.g;if(h.g=='pinch')burst();else if(h.g&&h.g!=mode){mode=h.g;waves.push({x:sx,y:sy,r:10})}}
+ const tip=mode=='point'||mode=='two';cx=(tip?h.x:h.mx)*W;cy=(tip?h.y:h.my)*H;
+ size+=(Math.max(.7,Math.min(1.15,h.size*4))-size)*.3;
+}).catch(e=>msg.textContent='خطا: '+e.message);
 </script>

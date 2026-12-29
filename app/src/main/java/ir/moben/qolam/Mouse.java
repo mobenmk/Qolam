@@ -7,7 +7,7 @@ class Mouse {
   final Hands hands; final WindowManager wm; WebView web; View dot; WindowManager.LayoutParams at; int color = 0xFF007AFF, size;
   Mouse(Hands h) {
     hands = h; wm = h.getSystemService(WindowManager.class);
-    size = (int)(36 * h.getResources().getDisplayMetrics().density);
+    size = (int)(32 * h.getResources().getDisplayMetrics().density);
     web = new WebView(h); Magic.setup(web);
     web.addJavascriptInterface(new Object() {
       @JavascriptInterface public void ev(String type, float x, float y) { web.post(() -> event(type, x, y)); }
@@ -16,10 +16,11 @@ class Mouse {
     dot = new View(h) {
       Paint p = new Paint(1);
       protected void onDraw(Canvas c) {
-        float m = getWidth()/2f;
-        p.setColor(color & 0x55FFFFFF); c.drawCircle(m, m, m, p);
-        p.setColor(-1); c.drawCircle(m, m, m*0.42f, p);
-        p.setColor(color); c.drawCircle(m, m, m*0.3f, p);
+        float u = getWidth()/24f;
+        if (color != 0xFF007AFF) { p.setStyle(Paint.Style.FILL); p.setColor(color & 0x66FFFFFF); c.drawCircle(2*u, 2*u, 7*u, p); }
+        Path a = new Path(); a.moveTo(2*u,2*u); a.lineTo(2*u,19*u); a.lineTo(6.5f*u,15*u); a.lineTo(9.5f*u,22*u); a.lineTo(13*u,20.5f*u); a.lineTo(10*u,14*u); a.lineTo(16*u,14*u); a.close();
+        p.setStyle(Paint.Style.FILL); p.setColor(-1); c.drawPath(a, p);
+        p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(1.3f*u); p.setStrokeJoin(Paint.Join.ROUND); p.setColor(0xFF000000); c.drawPath(a, p);
       }
     };
     at = params(size, size); wm.addView(dot, at);
@@ -40,7 +41,7 @@ class Mouse {
     else if (type.equals("hold")) { color = 0xFFFF9500; place(px, py); press(px, py, px, py, 800); }
     else if (type.equals("scroll")) { float m = r.height()/2f; press(r.width()/2f, m, r.width()/2f, m + y*r.height()*0.3f, 220); }
   }
-  void place(float x, float y) { at.x = (int)x - size/2; at.y = (int)y - size/2; wm.updateViewLayout(dot, at); dot.invalidate(); }
+  void place(float x, float y) { at.x = (int)x - size/12; at.y = (int)y - size/12; wm.updateViewLayout(dot, at); dot.invalidate(); }
   void press(float x, float y, float x2, float y2, long ms) {
     Path p = new Path(); p.moveTo(x, y); if (x != x2 || y != y2) p.lineTo(x2, y2);
     hands.dispatchGesture(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p, 0, ms)).build(), null, null);

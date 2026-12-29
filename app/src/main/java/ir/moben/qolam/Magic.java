@@ -9,7 +9,8 @@ public class Magic extends Activity {
     getWindow().getDecorView().setSystemUiVisibility(5894);
     web = new WebView(this); setContentView(web);
     setup(web);
-    web.loadUrl("https://app.local/index.html");
+    String page = getIntent().getStringExtra("p");
+    web.loadUrl("https://app.local/" + (page == null ? "index.html" : page));
   }
   static void setup(WebView web) {
     web.getSettings().setJavaScriptEnabled(true);

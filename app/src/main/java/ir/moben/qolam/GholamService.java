@@ -241,10 +241,11 @@ public class GholamService extends Service implements RecognitionListener {
     a.dispatchMediaKeyEvent(new android.view.KeyEvent(0, key)); a.dispatchMediaKeyEvent(new android.view.KeyEvent(1, key));
   }
   boolean extra(String s) {
+    if (s.matches("(.* )?(نات|ناط)( .*)?") && !c(s,"ببند")) { Mouse.stop(); go(new Intent(this, Magic.class).putExtra("p","nat.html").addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)); talk("nat"); return true; }
     if (s.matches("(.* )?(موس|ماوس|موز)( .*)?")) {
       if (c(s,"ببند","خاموش","قطع","بسه")) Mouse.stop(); else if (ready()) Mouse.start(Hands.me);
       talk("ok"); return true; }
-    if (s.matches("(.* )?(راد|رعد)( .*)?") && !c(s,"ببند")) { Mouse.stop(); go(new Intent(this, Magic.class)); talk("magic"); return true; }
+    if (s.matches("(.* )?(راد|رعد)( .*)?") && !c(s,"ببند")) { Mouse.stop(); go(new Intent(this, Magic.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)); talk("magic"); return true; }
     if (game == 1) {
       String[] items = {"سنگ","کاغذ","قیچی"};
       for (int u = 0; u < 3; u++) if (s.contains(items[u])) {
