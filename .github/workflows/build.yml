@@ -24,8 +24,7 @@ jobs:
           U=https://huggingface.co/rhasspy/piper-voices/resolve/main/fa/fa_IR/amir/medium
           curl -fL -o v.onnx $U/fa_IR-amir-medium.onnx
           curl -fL -o v.onnx.json $U/fa_IR-amir-medium.onnx.json
-          echo "جانم، در خدمتم." | python -m piper -m v.onnx -f app/src/main/assets/hello.wav
-          echo "چشم، دوربین رو باز می‌کنم." | python -m piper -m v.onnx -f app/src/main/assets/ok.wav
+          while IFS="|" read -r n t; do echo "$t" | python -m piper -m v.onnx -f app/src/main/assets/$n.wav; done < voice.txt
       - run: gradle assembleDebug
       - uses: actions/upload-artifact@v4
         with: {name: qolam-apk, path: app/build/outputs/apk/debug/*.apk}

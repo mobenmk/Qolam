@@ -2,8 +2,9 @@ plugins { id 'com.android.application' }
 android {
   namespace 'ir.moben.qolam'
   compileSdk 34
-  defaultConfig { applicationId 'ir.moben.qolam'; minSdk 30; targetSdk 33; versionCode 2; versionName '2.0' }
+  defaultConfig { applicationId 'ir.moben.qolam'; minSdk 30; targetSdk 33; versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger() + 10); versionName '3.0' }
 }
+android { signingConfigs { debug { storeFile rootProject.file('key.p12'); storeType 'pkcs12'; storePassword 'qolam123'; keyAlias 'qolam'; keyPassword 'qolam123' } } }
 dependencies {
   implementation 'net.java.dev.jna:jna:5.13.0@aar'
   implementation('com.alphacephei:vosk-android:0.3.47') { exclude group: 'net.java.dev.jna' }

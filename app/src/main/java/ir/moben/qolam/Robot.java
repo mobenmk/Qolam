@@ -3,7 +3,7 @@ import android.animation.ValueAnimator; import android.content.Context; import a
 import android.view.*; import android.view.animation.OvershootInterpolator;
 
 public class Robot extends View {
-  WindowManager wm; boolean added, talking; float open; ValueAnimator anim;
+  WindowManager wm; boolean added, talking; int mood; float open; ValueAnimator anim;
   Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
   Robot(Context c) { super(c); }
   float dp(float v) { return v * getResources().getDisplayMetrics().density; }
@@ -35,7 +35,11 @@ public class Robot extends View {
     p.setColor(0xFF000000); c.drawRoundRect(cx-w/2, top, cx+w/2, bottom, 24*u, 24*u, p);
     if (o > 0.6f) {
       float eye = t % 3200 < 140 ? 1 : 6, y = bottom - 24*u;
-      p.setColor(0xFF40E0FF);
+      int color = mood == 1 ? 0xFF5CFF9D : mood == 2 ? 0xFFFF3B30 : 0xFF40E0FF;
+      if (mood == 2) cx += u * (float)Math.sin(t/25.0) * 2;
+      p.setColor(color);
+      if (mood == 1) eye = 3;
+      if (mood == 2) { p.setStrokeWidth(3*u); c.drawLine(cx-17*u, y-13*u, cx-6*u, y-8*u, p); c.drawLine(cx+17*u, y-13*u, cx+6*u, y-8*u, p); }
       c.drawRoundRect(cx-15*u, y-eye*u, cx-7*u, y+eye*u, 4*u, 4*u, p);
       c.drawRoundRect(cx+7*u, y-eye*u, cx+15*u, y+eye*u, 4*u, 4*u, p);
       float m = talking ? (2 + 3*(float)Math.abs(Math.sin(t/90.0)))*u : 1.5f*u;

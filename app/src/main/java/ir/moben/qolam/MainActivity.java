@@ -20,34 +20,47 @@ public class MainActivity extends Activity {
       if (GholamService.running) stopService(new Intent(this, GholamService.class)); else start();
       v.postDelayed(this::refresh, 300);
     });
-    button("دسترسی‌ها", -1, 0xFF007AFF, v -> permissions());
-    if (Build.MANUFACTURER.equalsIgnoreCase("Xiaomi"))
-      button("تنظیم شیائومی: پنجره در پس‌زمینه", -1, 0xFF007AFF, v -> {
-        try { startActivity(new Intent("miui.intent.action.APP_PERM_EDITOR").setPackage("com.miui.securitycenter").putExtra("extra_pkgname", getPackageName())); }
-        catch (Exception e) { startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, me())); }
-      });
   }
+  String asked = "";
   protected void onResume() {
     super.onResume(); GholamService.ui = this::refresh;
-    if (!GholamService.running && ready()) start();
-    refresh();
+    String need = missing();
+    if (need == null) { gate(false); if (!GholamService.running) start(); }
+    else { gate(true); status.setText("برای ادامه لازمه: " + need); if (!need.equals(asked)) { asked = need; ask(need); } }
+    if (need == null) refresh();
   }
   protected void onPause() { GholamService.ui = null; super.onPause(); }
+  void gate(boolean locked) {
+    power.setText(locked ? "ادامه" : "");
+    power.setOnClickListener(v -> {
+      if (missing() != null) { ask(missing()); return; }
+      if (GholamService.running) stopService(new Intent(this, GholamService.class)); else start();
+      v.postDelayed(this::refresh, 300);
+    });
+  }
+  boolean xiaomi() { return Build.MANUFACTURER.equalsIgnoreCase("Xiaomi"); }
+  String missing() {
+    if (checkSelfPermission("android.permission.RECORD_AUDIO") != 0) return "میکروفون";
+    if (!Settings.canDrawOverlays(this)) return "نمایش روی برنامه‌ها";
+    String a = Settings.Secure.getString(getContentResolver(), "enabled_accessibility_services");
+    if (a == null || !a.contains(getPackageName())) return "دسترس‌پذیری (غلام را روشن کن)";
+    if (!getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName())) return "باتری بدون محدودیت";
+    if (xiaomi() && !getPreferences(0).getBoolean("miui", false)) return "پنجره در پس‌زمینه";
+    return null;
+  }
+  void ask(String need) {
+    if (need.equals("میکروفون")) requestPermissions(new String[]{"android.permission.RECORD_AUDIO","android.permission.POST_NOTIFICATIONS"},1);
+    else if (need.startsWith("نمایش")) startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, me()));
+    else if (need.startsWith("دسترس")) startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+    else if (need.startsWith("باتری")) startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, me()));
+    else {
+      getPreferences(0).edit().putBoolean("miui", true).apply();
+      try { startActivity(new Intent("miui.intent.action.APP_PERM_EDITOR").setPackage("com.miui.securitycenter").putExtra("extra_pkgname", getPackageName())); }
+      catch (Exception e) { startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, me())); }
+    }
+  }
   Uri me() { return Uri.parse("package:"+getPackageName()); }
-  boolean ready() { return checkSelfPermission("android.permission.RECORD_AUDIO") == 0 && Settings.canDrawOverlays(this); }
-  void start() {
-    if (!ready()) { permissions(); return; }
-    startForegroundService(new Intent(this, GholamService.class));
-  }
-  void permissions() {
-    if (checkSelfPermission("android.permission.RECORD_AUDIO") != 0)
-      requestPermissions(new String[]{"android.permission.RECORD_AUDIO","android.permission.POST_NOTIFICATIONS"},1);
-    else if (!Settings.canDrawOverlays(this)) startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, me()));
-    else if (!getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName()))
-      startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, me()));
-    else Toast.makeText(this,"همه‌ی دسترسی‌ها داده شده",0).show();
-  }
-  public void onRequestPermissionsResult(int c, String[] p, int[] g) { if (checkSelfPermission("android.permission.RECORD_AUDIO") == 0) permissions(); }
+  void start() { startForegroundService(new Intent(this, GholamService.class)); }
   void refresh() {
     status.setText(GholamService.status);
     power.setText(GholamService.running ? "خاموش کردن" : "روشن کردن");
