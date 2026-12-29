@@ -6,7 +6,10 @@ public class Hands extends AccessibilityService {
   static Hands me;
   protected void onServiceConnected() { me = this; }
   public void onDestroy() { me = null; super.onDestroy(); }
-  public void onAccessibilityEvent(AccessibilityEvent e) {}
+  public void onAccessibilityEvent(AccessibilityEvent e) {
+    String n = String.valueOf(e.getPackageName());
+    if (GholamService.self != null && (n.contains("launcher") || n.equals("com.miui.home"))) GholamService.self.wentHome();
+  }
   public void onInterrupt() {}
   void shoot() {
     AccessibilityNodeInfo root = getRootInActiveWindow();
