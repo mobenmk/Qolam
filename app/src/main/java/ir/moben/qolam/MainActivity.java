@@ -38,9 +38,11 @@ public class MainActivity extends Activity {
       v.postDelayed(this::refresh, 300);
     });
   }
+  String[] media() { return Build.VERSION.SDK_INT >= 33 ? new String[]{"android.permission.READ_MEDIA_IMAGES","android.permission.READ_MEDIA_VIDEO"} : new String[]{"android.permission.READ_EXTERNAL_STORAGE"}; }
   boolean xiaomi() { return Build.MANUFACTURER.equalsIgnoreCase("Xiaomi"); }
   String missing() {
     for (String x : new String[]{"android.permission.RECORD_AUDIO","android.permission.READ_CONTACTS","android.permission.CALL_PHONE","android.permission.READ_PHONE_STATE"}) if (checkSelfPermission(x) != 0) return "میکروفون، مخاطبین و تماس";
+    if (checkSelfPermission(media()[0]) != 0) return "میکروفون و گالری";
     if (!Settings.canDrawOverlays(this)) return "نمایش روی برنامه‌ها";
     String a = Settings.Secure.getString(getContentResolver(), "enabled_accessibility_services");
     if (a == null || !a.contains(getPackageName())) return "دسترس‌پذیری (غلام را روشن کن)";
@@ -49,7 +51,8 @@ public class MainActivity extends Activity {
     return null;
   }
   void ask(String need) {
-    if (need.startsWith("میکروفون")) requestPermissions(new String[]{"android.permission.RECORD_AUDIO","android.permission.READ_CONTACTS","android.permission.CALL_PHONE","android.permission.READ_PHONE_STATE","android.permission.POST_NOTIFICATIONS"},1);
+    if (need.equals("میکروفون و گالری")) requestPermissions(media(),2);
+    else if (need.startsWith("میکروفون")) requestPermissions(new String[]{"android.permission.RECORD_AUDIO","android.permission.READ_CONTACTS","android.permission.CALL_PHONE","android.permission.READ_PHONE_STATE","android.permission.POST_NOTIFICATIONS"},1);
     else if (need.startsWith("نمایش")) startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, me()));
     else if (need.startsWith("دسترس")) startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
     else if (need.startsWith("باتری")) startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, me()));

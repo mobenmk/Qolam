@@ -21,9 +21,13 @@ jobs:
       - name: Gholam voice
         run: |
           pip install edge-tts
+          if [ -d voices ]; then sudo apt-get update; sudo apt-get install -y ffmpeg; fi
           while IFS="|" read -r n t; do
             f=app/src/main/assets/$n.mp3
-            for i in 1 2 3 4 5; do edge-tts --voice fa-IR-FaridNeural --text "$t" --write-media $f && break; sleep 10; done
+            u=$(ls voices/$n.* 2>/dev/null | head -1)
+            if [ -n "$u" ]; then ffmpeg -nostdin -y -i "$u" $f; else
+              for i in 1 2 3 4 5; do edge-tts --voice fa-IR-FaridNeural --rate=+12% --text "$t" --write-media $f && break; sleep 10; done
+            fi
             test -s $f
           done < voice.txt
       - run: gradle assembleDebug

@@ -15,6 +15,14 @@ class Names {
     if (b.length() > 1 && b.charAt(b.length()-1) == 'h') b.setLength(b.length()-1);
     return b.toString();
   }
+  static int lev(String a, String b) {
+    int[] d = new int[b.length()+1]; for (int j = 0; j <= b.length(); j++) d[j] = j;
+    for (int i = 1; i <= a.length(); i++) { int prev = d[0]; d[0] = i;
+      for (int j = 1; j <= b.length(); j++) { int t = d[j];
+        d[j] = Math.min(Math.min(d[j]+1, d[j-1]+1), prev + (a.charAt(i-1) == b.charAt(j-1) ? 0 : 1)); prev = t; } }
+    return d[b.length()];
+  }
+  static double like(String a, String b) { int m = Math.max(a.length(), b.length()); return m == 0 ? 0 : 1 - lev(a,b)/(double)m; }
   static boolean near(String a, String b) {
     if (a.length() < 3 || b.length() < 3 || Math.abs(a.length()-b.length()) > 1) return false;
     int i = 0; while (i < Math.min(a.length(), b.length()) && a.charAt(i) == b.charAt(i)) i++;

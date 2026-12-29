@@ -38,6 +38,27 @@ public class Hands extends AccessibilityService {
     for (int i=0;i<n.getChildCount();i++) if (tapSend(n.getChild(i))) return true;
     return false;
   }
+  Rect screen() { return getSystemService(WindowManager.class).getMaximumWindowMetrics().getBounds(); }
+  GestureDescription.StrokeDescription stroke(float x, float y, float x2, long at, long len) {
+    Path p = new Path(); p.moveTo(x, y); if (x2 != x) p.lineTo(x2, y);
+    return new GestureDescription.StrokeDescription(p, at, len);
+  }
+  void tap(float fx, float fy) { float x = screen().width()*fx;
+    dispatchGesture(new GestureDescription.Builder().addStroke(stroke(x, screen().height()*fy, x, 0, 60)).build(), null, null); }
+  void doubleTap(float fx) { float x = screen().width()*fx, y = screen().height()/2f;
+    dispatchGesture(new GestureDescription.Builder().addStroke(stroke(x,y,x,0,50)).addStroke(stroke(x,y,x,130,50)).build(), null, null); }
+  void swipe(float from, float to) { float w = screen().width();
+    dispatchGesture(new GestureDescription.Builder().addStroke(stroke(w*from, screen().height()/2f, w*to, 0, 220)).build(), null, null); }
+  boolean press(String... keys) { return press(getRootInActiveWindow(), keys); }
+  boolean press(AccessibilityNodeInfo n, String[] keys) {
+    if (n == null) return false;
+    String d = (n.getContentDescription() + "|" + n.getText()).toLowerCase();
+    for (String k : keys) if (d.startsWith(k) || d.contains("|" + k))
+      for (AccessibilityNodeInfo c = n; c != null; c = c.getParent())
+        if (c.isClickable()) return c.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+    for (int i=0;i<n.getChildCount();i++) if (press(n.getChild(i), keys)) return true;
+    return false;
+  }
   void shoot() {
     Rect r = getSystemService(WindowManager.class).getMaximumWindowMetrics().getBounds();
     float x = r.width()/2f, y = r.height()*0.87f;
