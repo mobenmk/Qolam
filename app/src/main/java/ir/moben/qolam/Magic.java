@@ -6,6 +6,7 @@ public class Magic extends Activity {
   protected void onCreate(Bundle b) {
     super.onCreate(b);
     getWindow().addFlags(128);
+    getWindow().getDecorView().setSystemUiVisibility(5894);
     web = new WebView(this); setContentView(web);
     web.getSettings().setJavaScriptEnabled(true);
     web.getSettings().setMediaPlaybackRequiresUserGesture(false);
