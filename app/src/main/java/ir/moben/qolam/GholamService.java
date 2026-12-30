@@ -278,6 +278,11 @@ public class GholamService extends Service implements RecognitionListener {
     android.media.AudioManager a = getSystemService(android.media.AudioManager.class);
     a.dispatchMediaKeyEvent(new android.view.KeyEvent(0, key)); a.dispatchMediaKeyEvent(new android.view.KeyEvent(1, key));
   }
+  static boolean said(String s, String re) {
+    String[] t = s.split(" ");
+    for (int i = 0; i < t.length; i++) if (t[i].matches(re) || (i+1 < t.length && (t[i]+t[i+1]).matches(re))) return true;
+    return false;
+  }
   boolean extra(String s) {
     if (pick != null) {
       int n = s.contains("اول") ? 1 : s.contains("دوم") ? 2 : s.contains("سوم") ? 3 : number(s);
@@ -301,12 +306,12 @@ public class GholamService extends Service implements RecognitionListener {
     if (c(s,"یادداشت کن")) {
       prefs().edit().putString("note", prefs().getString("note","") + "• " + raw.substring(raw.indexOf("کن")+2).trim() + "\n").apply(); talk("ok"); return true; }
     if (c(s,"یادداشتها","یادداشت ها")) { android.widget.Toast.makeText(this, prefs().getString("note","یادداشتی نیست"), 1).show(); talk("ok"); return true; }
-    if (s.matches("(.* )?تست( .*)?")) { Mouse.stop(); go(new Intent(this, Magic.class).putExtra("p","test.html").addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)); talk("ok"); return true; }
-    if (s.matches("(.* )?(نات|ناط)( .*)?") && !c(s,"ببند")) { Mouse.stop(); go(new Intent(this, Magic.class).putExtra("p","nat.html").addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)); talk("nat"); return true; }
-    if (s.matches("(.* )?(موس|ماوس|موز)( .*)?")) {
+    if (said(s,"تست|تسط|تیست")) { Mouse.stop(); go(new Intent(this, Magic.class).putExtra("p","test.html").addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)); talk("ok"); return true; }
+    if (said(s,"نور|نورو|نورا|نوور") && !c(s,"ببند","زنگ")) { Mouse.stop(); go(new Intent(this, Magic.class).putExtra("p","nur.html").addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)); talk("nur"); return true; }
+    if (said(s,"موس|ماوس|موز|موش|موسی|موسه|موص|موث|مووس|بوس")) {
       if (c(s,"ببند","خاموش","قطع","بسه")) Mouse.stop(); else if (ready()) Mouse.start(Hands.me);
       talk("ok"); return true; }
-    if (s.matches("(.* )?(راد|رعد)( .*)?") && !c(s,"ببند")) { Mouse.stop(); go(new Intent(this, Magic.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)); talk("magic"); return true; }
+    if (said(s,"راد|رعد|رات|اراد|رادو") && !c(s,"ببند")) { Mouse.stop(); go(new Intent(this, Magic.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)); talk("magic"); return true; }
     if (game == 1) {
       String[] items = {"سنگ","کاغذ","قیچی"};
       for (int u = 0; u < 3; u++) if (s.contains(items[u])) {

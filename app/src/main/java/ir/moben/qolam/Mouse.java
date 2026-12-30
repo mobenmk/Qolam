@@ -40,7 +40,7 @@ class Mouse {
     else if (type.equals("move")) { color = 0xFF007AFF; place(px, py); }
     else if (type.equals("from")) { fromX = px; fromY = py; }
     else if (type.equals("drag")) { place(px, py); press(fromX, fromY, px, py, 250); }
-    else if (type.equals("click")) { color = 0xFF34C759; place(px, py); press(px, py, px, py, 60); }
+    else if (type.equals("click")) { color = 0xFF34C759; place(px, py); int[] q = hands.snap((int)px, (int)py); press(q[0], q[1], q[0], q[1], 60); }
     else if (type.equals("hold")) { color = 0xFFFF9500; place(px, py); press(px, py, px, py, 800); }
     else if (type.equals("scroll")) { float m = r.height()/2f; press(r.width()/2f, m, r.width()/2f, m + y*r.height()*0.3f, 220); }
   }

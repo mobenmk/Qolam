@@ -1,0 +1,43 @@
+<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{margin:0;background:#000;overflow:hidden}video,canvas{position:fixed;inset:0;width:100%;height:100%}video{object-fit:cover;transform:scaleX(-1);filter:brightness(.45)}p{position:fixed;bottom:20px;color:#f88}</style>
+<video muted playsinline></video><canvas></canvas><p></p>
+<script type="module">
+import {HandLandmarker,FilesetResolver} from './vision_bundle.mjs';
+const v=document.querySelector('video'),c=document.querySelector('canvas'),g=c.getContext('2d'),W=c.width=innerWidth,H=c.height=innerHeight,T=6.2832;
+const ring=(n,y,r,o=0)=>[...Array(n)].map((_,i)=>[Math.cos(i/n*T+o)*r,y,Math.sin(i/n*T+o)*r]);
+const loop=(a,k)=>a.map((_,i)=>[k+i,k+(i+1)%a.length]);
+// a prism or pyramid: two rings joined by edges
+function solid(n,r1,r2,h=.8){const a=ring(n,-h,r1,T/8),b=ring(n,h,r2,T/8);return{p:[...a,...b],e:[...loop(a,0),...loop(b,n),...a.map((_,i)=>[i,i+n])]}}
+const sphere=(()=>{const p=[],e=[];for(let j=1;j<8;j++){const a=j/8*3.1416,r=ring(20,-Math.cos(a),Math.sin(a));e.push(...loop(r,p.length));p.push(...r)}return{p,e}})();
+const shapes=[[solid(28,.8,.8),'#e8ecff'],[sphere,'#3fe8ff'],[solid(4,1,1,.08),'#3dff8a'],[solid(4,1.2,0),'#ffe14a'],[solid(4,1,1,.72),'#ff9a3c'],[solid(5,1,.65,.8),'#ff4fd0']];
+let want=4,shape=4,votes=[],x=W/2,y=H/3,tx=x,ty=y,size=80,ts=80,spin=0,tilt=0,echo=[];
+function draw(t){g.clearRect(0,0,W,H);
+ x+=(tx-x)*.35;y+=(ty-y)*.35;size+=(ts-size)*.25;spin+=.025;
+ echo.unshift({x,y,size,a:spin+tilt,b:.5+Math.sin(t/1300)*.45});if(echo.length>7)echo.pop();
+ const [s,color]=shapes[shape];g.globalCompositeOperation='lighter';g.strokeStyle=color;
+ for(let k=echo.length-1;k>=0;k--){const q=echo[k],C=Math.cos(q.a),S=Math.sin(q.a),cb=Math.cos(q.b),sb=Math.sin(q.b);
+  const P=s.p.map(([X,Y,Z])=>{const a=X*C-Z*S,z=X*S+Z*C,b=Y*cb-z*sb,d=Y*sb+z*cb,f=4/(4+d);return[q.x+a*q.size*f,q.y+b*q.size*f]});
+  g.beginPath();for(const [i,j] of s.e){g.moveTo(...P[i]);g.lineTo(...P[j])}
+  if(!k){g.globalAlpha=.2;g.lineWidth=9;g.stroke()}g.globalAlpha=k?.28*(1-k/7):1;g.lineWidth=k?1:2.5;g.stroke()}
+ g.globalAlpha=1;requestAnimationFrame(draw)}
+requestAnimationFrame(draw);
+const d=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
+try{
+ v.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:640,height:480}});await v.play();
+ const f=await FilesetResolver.forVisionTasks('./wasm');
+ const make=delegate=>HandLandmarker.createFromOptions(f,{baseOptions:{modelAssetPath:'./hand.task',delegate},runningMode:'VIDEO',numHands:2,minHandDetectionConfidence:.55,minTrackingConfidence:.55});
+ const hl=await make('GPU').catch(()=>make('CPU'));
+ let last=-1;
+ setInterval(()=>{if(v.currentTime==last)return;last=v.currentTime;
+  const r=hl.detectForVideo(v,performance.now());if(!r.landmarks.length)return;
+  const k=Math.max(W/v.videoWidth,H/v.videoHeight),at=p=>[W/2+(.5-p.x)*v.videoWidth*k,H/2+(p.y-.5)*v.videoHeight*k];
+  const hands=r.landmarks.map((l,i)=>({l,w:r.worldLandmarks[i],pos:at(l[9])})).sort((a,b)=>b.pos[0]-a.pos[0]);
+  // right hand picks the shape, left hand sets the size
+  const A=hands[0],B=hands[1],w=A.w;
+  let n=[8,12,16,20].filter(i=>d(w[i],w[0])>d(w[i-2],w[0])*1.15).length+(d(w[4],w[17])>d(w[3],w[17])*1.12?1:0);
+  votes.push(n);if(votes.length>6)votes.shift();if(votes.filter(z=>z==n).length>=4)shape=n;
+  tx=A.pos[0];ty=Math.max(90,A.pos[1]-H*.22);tilt=(A.l[9].x-A.l[0].x)*6;
+  ts=B?Math.max(30,Math.min(W*.6,(d(B.w[4],B.w[8])/d(B.w[0],B.w[9]))*W*.3)):Math.max(40,Math.min(W*.4,d(A.l[0],A.l[9])*W*.9));
+ },33);
+}catch(e){document.querySelector('p').textContent=e.message}
+</script>

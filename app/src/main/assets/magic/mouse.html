@@ -1,7 +1,9 @@
 <!doctype html><body><script type="module">
 import {track} from './hand.mjs';
 let state='',hist=[],sy=0,from=null;
+const wide=a=>Math.max(0,Math.min(1,(a-.5)*1.3+.5));
 track(h=>{
+ if(h){h.x=wide(h.x);h.y=wide(h.y)}
  if(!h){state='';hist=[];return}
  if(h.g=='point'&&h.raw=='point'){hist.push([h.x,h.y]);if(hist.length>7)hist.shift();H.ev('move',h.x,h.y)}
  if(h.g&&h.g!=state){

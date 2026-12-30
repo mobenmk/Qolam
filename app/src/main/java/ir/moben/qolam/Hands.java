@@ -59,6 +59,22 @@ public class Hands extends AccessibilityService {
     for (int i=0;i<n.getChildCount();i++) if (press(n.getChild(i), keys)) return true;
     return false;
   }
+  // if the click just misses a button, move it onto the nearest one
+  int[] snap(int x, int y) {
+    int[] best = {x, y, (int)(32 * getResources().getDisplayMetrics().density)};
+    near(getRootInActiveWindow(), x, y, best);
+    return best;
+  }
+  void near(AccessibilityNodeInfo n, int x, int y, int[] best) {
+    if (n == null || best[2] == 0) return;
+    if (n.isClickable()) {
+      Rect r = new Rect(); n.getBoundsInScreen(r);
+      if (r.contains(x, y) && r.width() < screen().width()/2) { best[0] = x; best[1] = y; best[2] = 0; return; }
+      int gap = (int)Math.hypot(Math.max(0, Math.max(r.left - x, x - r.right)), Math.max(0, Math.max(r.top - y, y - r.bottom)));
+      if (gap > 0 && gap < best[2]) { best[0] = r.centerX(); best[1] = r.centerY(); best[2] = gap; }
+    }
+    for (int i = 0; i < n.getChildCount(); i++) near(n.getChild(i), x, y, best);
+  }
   void shoot() {
     Rect r = getSystemService(WindowManager.class).getMaximumWindowMetrics().getBounds();
     float x = r.width()/2f, y = r.height()*0.87f;
