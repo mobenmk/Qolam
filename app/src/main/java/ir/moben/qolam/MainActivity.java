@@ -20,6 +20,7 @@ public class MainActivity extends Activity {
       if (GholamService.running) stopService(new Intent(this, GholamService.class)); else start();
       v.postDelayed(this::refresh, 300);
     });
+    button("راهنما", -1, 0xFF007AFF, v -> startActivity(new Intent(this, Magic.class).putExtra("p","help.html")));
   }
   String asked = "";
   protected void onResume() {

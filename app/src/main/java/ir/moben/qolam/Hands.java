@@ -75,6 +75,42 @@ public class Hands extends AccessibilityService {
     }
     for (int i = 0; i < n.getChildCount(); i++) near(n.getChild(i), x, y, best);
   }
+  void scroll(boolean down) {
+    float x = screen().width()/2f, a = screen().height()*(down ? .75f : .3f), b = screen().height()*(down ? .3f : .75f);
+    Path p = new Path(); p.moveTo(x, a); p.lineTo(x, b);
+    dispatchGesture(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p, 0, 250)).build(), null, null);
+  }
+  boolean openText(String name) { return openText(getRootInActiveWindow(), name); }
+  boolean openText(AccessibilityNodeInfo n, String name) {
+    if (n == null) return false;
+    String t = GholamService.norm(String.valueOf(n.getText() != null ? n.getText() : n.getContentDescription()).split("\n")[0]);
+    if (!n.isEditable() && (t.contains(name) || Names.like(t, name) > .75))
+      for (AccessibilityNodeInfo c = n; c != null; c = c.getParent())
+        if (c.isClickable()) return c.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+    for (int i = 0; i < n.getChildCount(); i++) if (openText(n.getChild(i), name)) return true;
+    return false;
+  }
+  // hold the mic button, then slide up to lock recording
+  void voice() {
+    float x = screen().width()*.92f, y = screen().height()*.93f;
+    Rect r = button(getRootInActiveWindow());
+    if (r != null) { x = r.centerX(); y = r.centerY(); }
+    Path hold = new Path(); hold.moveTo(x, y);
+    Path up = new Path(); up.moveTo(x, y); up.lineTo(x, y - screen().height()*.25f);
+    GestureDescription.StrokeDescription first = new GestureDescription.StrokeDescription(hold, 0, 700, true);
+    dispatchGesture(new GestureDescription.Builder().addStroke(first).build(), new GestureResultCallback() {
+      public void onCompleted(GestureDescription g) {
+        dispatchGesture(new GestureDescription.Builder().addStroke(first.continueStroke(up, 0, 500, false)).build(), null, null);
+      }
+    }, null);
+  }
+  Rect button(AccessibilityNodeInfo n) {
+    if (n == null) return null;
+    String d = (n.getContentDescription() + " " + n.getViewIdResourceName()).toLowerCase();
+    if (d.contains("voice message") || d.contains("record") || d.contains("ضبط")) { Rect r = new Rect(); n.getBoundsInScreen(r); return r; }
+    for (int i = 0; i < n.getChildCount(); i++) { Rect r = button(n.getChild(i)); if (r != null) return r; }
+    return null;
+  }
   void shoot() {
     Rect r = getSystemService(WindowManager.class).getMaximumWindowMetrics().getBounds();
     float x = r.width()/2f, y = r.height()*0.87f;
