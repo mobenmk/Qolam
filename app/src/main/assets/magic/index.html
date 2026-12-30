@@ -13,7 +13,8 @@ const colors=['#35ff8a','#b8ff4a','#ffd23f','#3fffe0'],streak=colors.map(c=>spri
 const P=[...Array(N)].map((_,i)=>({x:rnd()*W,y:rnd()*H,vx:0,vy:0,u:i/N,r:rnd(),s:.35+rnd()*.65,c:rnd()*4|0}));
 const stars=[...Array(60)].map(()=>[rnd()*W,rnd()*H,rnd()*2*R,rnd()*TAU]);
 let mode='idle',cx=W/2,cy=H/2,sx=cx,sy=cy,size=1,waves=[],trail=[],seen='',count=0;
-function frame(ms){const t=ms/1000;
+let lim=1,before=0;
+function frame(ms){const t=ms/1000;lim=Math.max(.45,Math.min(1,lim+(ms-before<22?.01:-.03)));before=ms;
  g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation='source-over';g.globalAlpha=1;g.fillStyle='rgba(8,10,24,.38)';g.fillRect(0,0,W,H);
  g.globalCompositeOperation='lighter';
  for(const s of stars){g.globalAlpha=.3+.3*Math.sin(t*2+s[3]);g.fillStyle='#9cf';g.fillRect(s[0],s[1],s[2],s[2])}
@@ -21,7 +22,7 @@ function frame(ms){const t=ms/1000;
  const S=U*size*K;
  if(mode=='rock')for(let k=0;k<3;k++){g.globalAlpha=.8-k*.22;g.strokeStyle='#ffd98a';g.lineWidth=(4-k)*R;
   g.beginPath();g.ellipse(W*(.3+.25*k),H*(.1+.03*k),W*.3,H*.035,Math.sin(t+k)*.25,t*2+k,t*2+k+4.6);g.stroke()}
- for(const p of P){let tx,ty,k=.02,depth=1,ang=null;const a=p.u*TAU*13;
+ for(const p of P){if(p.r>lim)continue;let tx,ty,k=.02,depth=1,ang=null;const a=p.u*TAU*13;
   if(mode=='open'){const q=a+t*.9,r=(70+p.r*75+8*Math.sin(t*3+a*3))*S;tx=sx+Math.cos(q)*r;ty=sy+Math.sin(q)*r;k=.035;ang=q+.45}
   else if(mode=='fist'){const z=1-2*p.u,m=Math.sqrt(1-z*z),q=p.u*N*2.39996+t*2.2,X=Math.cos(q)*m,Z=Math.sin(q)*m,Y=z*.92-Z*.38,D=z*.38+Z*.92;
    depth=.65+D*.4;tx=sx+X*105*S;ty=sy+Y*105*S;k=.06;ang=Math.atan2(X*.38,-Z)}
@@ -43,7 +44,9 @@ function frame(ms){const t=ms/1000;
 }
 requestAnimationFrame(frame);
 function burst(){waves.push({x:sx,y:sy,r:10});for(const p of P){const q=rnd()*TAU,f=(8+rnd()*25)*U;p.vx+=Math.cos(q)*f;p.vy+=Math.sin(q)*f}}
+let hue=0,swipe=[0,0];
 track(h=>{
+ if(h&&h.g=='open'){const t=performance.now();if(t-swipe[1]>300)swipe=[h.mx,t];else if(Math.abs(h.mx-swipe[0])>.25){cv.style.filter=`hue-rotate(${hue+=70}deg)`;swipe=[h.mx,t+500];burst()}}
  if(!h){mode='idle';seen='';return}
  if(h.g!=seen){seen=h.g;if(h.g=='pinch')burst();else if(h.g&&h.g!=mode){mode=h.g;waves.push({x:sx,y:sy,r:10})}}
  const tip=mode=='point'||mode=='two';cx=(tip?h.x:h.mx)*W;cy=(tip?h.y:h.my)*H;

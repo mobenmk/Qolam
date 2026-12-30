@@ -7,7 +7,7 @@ public class GholamService extends Service implements RecognitionListener {
   static boolean running; static String status = "خاموش"; static Runnable ui;
   Model model; SpeechService speech; Robot robot; boolean awake, busy, dead, camOpen, typing; String raw = ""; static GholamService self; PowerManager.WakeLock lock;
   Handler h = new Handler(Looper.getMainLooper());
-  Runnable sleep = () -> { awake = false; typing = false; game = 0; if (!camOpen) robot.hide(); };
+  Runnable sleep = () -> { awake = false; typing = false; game = 0; closeMenu(); if (!camOpen) robot.hide(); };
   public IBinder onBind(Intent i) { return null; }
   public int onStartCommand(Intent i, int f, int id) { return START_STICKY; }
   void say(String s) { status = s; if (ui != null) ui.run(); }
@@ -118,22 +118,50 @@ public class GholamService extends Service implements RecognitionListener {
       else if (!w.isEmpty() && !w.matches("زنگ|بزن|بزنی|بزنید|به|تماس|بگیر|با|رو|را|برای|برا|یک|یه")) q.append(w).append(' ');
     String want = q.toString().trim();
     if (want.isEmpty()) { say("به کی زنگ بزنم؟"); finish("who", null); return; }
-    String number = null, found = ""; int best = 0, count = 0;
+    int card = sim;
+    String key = "c:" + want, known = prefs().getString(key, null);
+    if (known != null) { dial(known.split("\\|")[1], known.split("\\|")[0], card, true); return; }
+    java.util.TreeMap<String,Object[]> all = new java.util.TreeMap<>();
     try (Cursor c = getContentResolver().query(Phone.CONTENT_URI, new String[]{Phone.DISPLAY_NAME, Phone.NUMBER}, null, null, null)) {
       while (c != null && c.moveToNext()) {
         String n = c.getString(0); if (n == null) continue;
-        int sc = Names.score(want, norm(n));
-        if (sc > best) { best = sc; number = c.getString(1); found = n; count = 1; }
-        else if (sc == best && sc > 0 && !n.equals(found)) count++;
+        String m = norm(n);
+        double sc = Names.score(want, m);
+        if (sc == 0) sc = Math.max(Names.like(want, m), Names.like(Names.bones(want), Names.bones(m))) * 0.9;
+        if (sc >= 0.45) all.put(n, new Object[]{sc, c.getString(1)});
       }
     } catch (Exception e) { onError(e); }
-    if (number == null) { say("مخاطب پیدا نشد: " + want); finish("no", null); return; }
-    say("تماس با " + found);
-    boolean sure = best >= 2 && count == 1;
-    Intent i = new Intent(sure ? Intent.ACTION_CALL : Intent.ACTION_DIAL, Uri.fromParts("tel", number, null));
-    int card = sim;
-    finish(sure ? "call" : "check", () -> { if (sure && card >= 0) callWith(i.getData(), card); else go(i); stay(); });
+    if (all.isEmpty()) { say("مخاطب پیدا نشد: " + want); finish("no", null); return; }
+    java.util.List<String> top = new java.util.ArrayList<>(all.keySet());
+    top.sort((a, b) -> Double.compare((double)all.get(b)[0], (double)all.get(a)[0]));
+    double best = (double)all.get(top.get(0))[0];
+    if (best >= 2 && (top.size() == 1 || (double)all.get(top.get(1))[0] < best)) { dial((String)all.get(top.get(0))[1], top.get(0), card, true); return; }
+    String[] names = top.subList(0, Math.min(3, top.size())).toArray(new String[0]);
+    choose(names, i -> {
+      String num = (String)all.get(names[i])[1];
+      prefs().edit().putString(key, names[i] + "|" + num).apply(); dial(num, names[i], card, true);
+    });
   }
+  void dial(String number, String name, int card, boolean sure) {
+    say("تماس با " + name);
+    Intent i = new Intent(Intent.ACTION_CALL, Uri.fromParts("tel", number, null));
+    finish("call", () -> { if (card >= 0) callWith(i.getData(), card); else go(i); stay(); });
+  }
+  android.content.SharedPreferences prefs() { return getSharedPreferences("learn", 0); }
+  java.util.function.IntConsumer pick; android.view.View menu; int options;
+  void choose(String[] labels, java.util.function.IntConsumer then) {
+    closeMenu(); pick = then; options = labels.length;
+    android.widget.LinearLayout box = new android.widget.LinearLayout(this); box.setOrientation(1); box.setPadding(30,30,30,30); box.setBackgroundColor(0xF2F2F2F7);
+    for (int k = 0; k <= labels.length; k++) {
+      android.widget.Button b = new android.widget.Button(this); int n = k;
+      b.setText(k < labels.length ? (k+1) + ".  " + labels[k] : "هیچکدام"); b.setOnClickListener(v -> select(n)); box.addView(b);
+    }
+    android.view.WindowManager.LayoutParams l = new android.view.WindowManager.LayoutParams(-1, -2, 2038, 8, -3); l.gravity = 80;
+    getSystemService(android.view.WindowManager.class).addView(box, l); menu = box;
+    talk("which");
+  }
+  void select(int n) { java.util.function.IntConsumer p = pick; int max = options; closeMenu(); if (p != null && n >= 0 && n < max) p.accept(n); }
+  void closeMenu() { pick = null; if (menu != null) getSystemService(android.view.WindowManager.class).removeView(menu); menu = null; }
   void callWith(Uri number, int card) {
     try {
       TelecomManager t = getSystemService(TelecomManager.class);
@@ -175,7 +203,9 @@ public class GholamService extends Service implements RecognitionListener {
     String token = null;
     for (int i = 0; i < map.length; i += 2) if (q.equals(map[i])) token = map[i+1];
     android.content.pm.PackageManager pm = getPackageManager();
-    String pick = null; double best = 0;
+    String known = prefs().getString("a:" + q, null);
+    if (known != null && pm.getLaunchIntentForPackage(known) != null) { launch(known, token); return; }
+    java.util.List<Object[]> all = new java.util.ArrayList<>();
     for (android.content.pm.ResolveInfo a : pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)) {
       String label = norm(a.loadLabel(pm).toString()).toLowerCase(), pkg = a.activityInfo.packageName.toLowerCase();
       double like = 0; String bq = Names.bones(q);
@@ -183,10 +213,18 @@ public class GholamService extends Service implements RecognitionListener {
         like = Math.max(like, Math.max(Names.like(q, part), bq.length() < 2 ? 0 : Names.like(bq, Names.bones(part))));
       double sc = q.isEmpty() ? 0 : label.equals(q) ? 9 : token != null && label.equals(token) ? 8
         : token != null && (label.contains(token) || pkg.contains(token)) ? 6 : q.length() > 2 && label.contains(q) ? 5 : like;
-      if (sc > best) { best = sc; pick = a.activityInfo.packageName; }
+      if (sc >= 0.35) all.add(new Object[]{sc, label, a.activityInfo.packageName});
     }
-    if (pick == null || best < 0.6) { say("برنامه پیدا نشد: " + q); finish("noapp", null); return; }
-    viewing = token != null && token.equals("gallery"); camOpen = false; go(pm.getLaunchIntentForPackage(pick)); finish("ok", null);
+    all.sort((m, n) -> Double.compare((double)n[0], (double)m[0]));
+    if (all.isEmpty()) { say("برنامه پیدا نشد: " + q); finish("noapp", null); return; }
+    if ((double)all.get(0)[0] >= 5) { launch((String)all.get(0)[2], token); return; }
+    int count = Math.min(3, all.size()); String[] names = new String[count];
+    for (int i = 0; i < count; i++) names[i] = (String)all.get(i)[1];
+    String t = token;
+    choose(names, i -> { String pkg = (String)all.get(i)[2]; prefs().edit().putString("a:" + q, pkg).apply(); launch(pkg, t); });
+  }
+  void launch(String pkg, String token) {
+    viewing = token != null && token.equals("gallery"); camOpen = false; go(getPackageManager().getLaunchIntentForPackage(pkg)); finish("ok", null);
   }
   boolean viewing;
   void latest(boolean video) {
@@ -241,6 +279,29 @@ public class GholamService extends Service implements RecognitionListener {
     a.dispatchMediaKeyEvent(new android.view.KeyEvent(0, key)); a.dispatchMediaKeyEvent(new android.view.KeyEvent(1, key));
   }
   boolean extra(String s) {
+    if (pick != null) {
+      int n = s.contains("اول") ? 1 : s.contains("دوم") ? 2 : s.contains("سوم") ? 3 : number(s);
+      if (n > 0) select(n-1); else if (c(s,"هیچ","ولش","لغو")) closeMenu();
+      return true;
+    }
+    if (c(s,"فراموش کن")) { prefs().edit().clear().apply(); talk("ok"); return true; }
+    if (c(s,"سرچ کن","جستجو کن")) {
+      String q = s.replaceAll("غلام|سرچ کن|جستجو کن|تو |توی |در |یوتیوب|گوگل| رو | را ", " ").trim();
+      go(new Intent(Intent.ACTION_VIEW, Uri.parse((s.contains("یوتیوب") ? "https://youtube.com/results?search_query=" : "https://google.com/search?q=") + Uri.encode(q))));
+      talk("search"); return true; }
+    if (c(s,"بیدارم کن","الارم") && number(s) > 0) {
+      go(new Intent("android.intent.action.SET_ALARM").putExtra("android.intent.extra.alarm.HOUR", number(s.replace("نیم","")) % 24).putExtra("android.intent.extra.alarm.MINUTES", s.contains("نیم") ? 30 : 0).putExtra("android.intent.extra.alarm.SKIP_UI", true));
+      talk("ok"); return true; }
+    java.util.regex.Matcher m = java.util.regex.Pattern.compile("(.*) (بعلاوه|به اضافه|منهای|ضربدر|ضرب در|تقسیم بر) (.*)").matcher(s);
+    if (m.matches()) {
+      int a = number(m.group(1)), b = number(m.group(3)); String o = m.group(2);
+      int r = o.startsWith("ض") ? a*b : o.startsWith("تق") ? (b == 0 ? 0 : a/b) : o.equals("منهای") ? a-b : a+b;
+      say("جواب: " + r); if (r >= 0 && r <= 100) talk("n" + r); else android.widget.Toast.makeText(this, "جواب: " + r, 1).show();
+      return true; }
+    if (c(s,"یادداشت کن")) {
+      prefs().edit().putString("note", prefs().getString("note","") + "• " + raw.substring(raw.indexOf("کن")+2).trim() + "\n").apply(); talk("ok"); return true; }
+    if (c(s,"یادداشتها","یادداشت ها")) { android.widget.Toast.makeText(this, prefs().getString("note","یادداشتی نیست"), 1).show(); talk("ok"); return true; }
+    if (s.matches("(.* )?تست( .*)?")) { Mouse.stop(); go(new Intent(this, Magic.class).putExtra("p","test.html").addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)); talk("ok"); return true; }
     if (s.matches("(.* )?(نات|ناط)( .*)?") && !c(s,"ببند")) { Mouse.stop(); go(new Intent(this, Magic.class).putExtra("p","nat.html").addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)); talk("nat"); return true; }
     if (s.matches("(.* )?(موس|ماوس|موز)( .*)?")) {
       if (c(s,"ببند","خاموش","قطع","بسه")) Mouse.stop(); else if (ready()) Mouse.start(Hands.me);
@@ -314,7 +375,7 @@ public class GholamService extends Service implements RecognitionListener {
   public void onTimeout() {}
   public void onError(Exception e) { say("خطا: " + e.getMessage()); }
   public void onDestroy() {
-    dead = true; Mouse.stop(); h.removeCallbacks(alive); unregisterReceiver(battery); self = null; running = false; say("خاموش"); h.removeCallbacksAndMessages(null); robot.remove();
+    dead = true; closeMenu(); Mouse.stop(); h.removeCallbacks(alive); unregisterReceiver(battery); self = null; running = false; say("خاموش"); h.removeCallbacksAndMessages(null); robot.remove();
     if (speech != null) { speech.stop(); speech.shutdown(); }
     if (lock.isHeld()) lock.release();
   }

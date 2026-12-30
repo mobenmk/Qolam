@@ -30,6 +30,7 @@ class Mouse {
     WindowManager.LayoutParams l = new WindowManager.LayoutParams(w, h, 2032, 8|16|256|512, -3);
     l.gravity = Gravity.TOP | Gravity.LEFT; l.layoutInDisplayCutoutMode = 3; l.setFitInsetsTypes(0); return l;
   }
+  float fromX, fromY;
   void event(String type, float x, float y) {
     if (on != this) return;
     Rect r = wm.getMaximumWindowMetrics().getBounds();
@@ -37,6 +38,8 @@ class Mouse {
     if (type.equals("ready")) Toast.makeText(hands, "موس آماده‌ست: ☝️ حرکت، ✊ کلیک، 🖐 نگه داشتن، ✌️ اسکرول", 1).show();
     else if (type.startsWith("error")) Toast.makeText(hands, type, 1).show();
     else if (type.equals("move")) { color = 0xFF007AFF; place(px, py); }
+    else if (type.equals("from")) { fromX = px; fromY = py; }
+    else if (type.equals("drag")) { place(px, py); press(fromX, fromY, px, py, 250); }
     else if (type.equals("click")) { color = 0xFF34C759; place(px, py); press(px, py, px, py, 60); }
     else if (type.equals("hold")) { color = 0xFFFF9500; place(px, py); press(px, py, px, py, 800); }
     else if (type.equals("scroll")) { float m = r.height()/2f; press(r.width()/2f, m, r.width()/2f, m + y*r.height()*0.3f, 220); }

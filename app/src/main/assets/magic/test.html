@@ -1,0 +1,10 @@
+<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:0;background:#000;overflow:hidden"><canvas></canvas>
+<script type="module">
+import {track} from './hand.mjs';
+const c=document.querySelector('canvas'),g=c.getContext('2d'),W=c.width=innerWidth,H=c.height=innerHeight;
+const say=(s,y)=>g.fillText(s,20,y);g.font='22px sans-serif';g.fillStyle='#fff';say('loading…',60);
+track(h=>{g.clearRect(0,0,W,H);g.fillStyle='#fff';g.font='22px sans-serif';if(!h){say('no hand',60);return}
+ say('gesture: '+h.g+'  (now: '+h.raw+')',60);say('fingers: '+h.up.map(Number).join(' '),90);say('fps: '+h.fps,120);
+ g.fillStyle='#3f8';for(const p of h.lm){g.beginPath();g.arc((1-p.x)*W,p.y*W*4/3+150,6,0,7);g.fill()}
+}).catch(e=>say(e.message,150));
+</script>
