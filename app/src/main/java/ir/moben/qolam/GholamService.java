@@ -284,6 +284,7 @@ public class GholamService extends Service implements RecognitionListener {
     return false;
   }
   boolean extra(String s) {
+    if (said(s,"پرتاب|پرتاپ|پرتابه|پرتو") && !c(s,"ببند")) { Mouse.stop(); go(new Intent(this, Toss.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)); talk("toss"); return true; }
     if (pick != null) {
       int n = s.contains("اول") ? 1 : s.contains("دوم") ? 2 : s.contains("سوم") ? 3 : number(s);
       if (n > 0) select(n-1); else if (c(s,"هیچ","ولش","لغو")) closeMenu();

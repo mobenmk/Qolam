@@ -1,0 +1,26 @@
+<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{margin:0;background:#080a18;overflow:hidden}canvas{position:fixed;inset:0;width:100%;height:100%}</style><canvas></canvas>
+<script type="module">
+import {track} from './hand.mjs';
+const c=document.querySelector('canvas'),g=c.getContext('2d'),W=c.width=innerWidth,H=c.height=innerHeight,S=W/3;
+const pics=JSON.parse(B.list()).map((id,i)=>{const im=new Image();im.src=B.thumb(id);const x=i%3*S+S/2,y=H*.34+(i/3|0)*S+S/2;return{id,im,x,y}});
+let name='',x=W/2,y=H/2,tx=x,ty=y,held=null,st='',note='دنبال گوشی دیگه…',got=null,fly=null;
+window.peer=n=>{name=n;note=''};
+window.got=u=>{const im=new Image();im.src=u;got={im,t:performance.now()};note='عکس رسید'};
+window.sent=ok=>note=ok?'فرستاده شد':'فرستاده نشد، دوباره امتحان کن';
+track(h=>{if(!h)return;tx=h.mx*W;ty=h.my*H;
+ if(h.g=='fist'&&st!='fist')held=pics.find(p=>Math.abs(p.x-tx)<S/2&&Math.abs(p.y-ty)<S/2)||null;
+ if(h.g=='open'&&held){if(y<H*.26&&name){B.send(held.id);fly={p:held,x,y,s:1};note='در حال ارسال…'}held=null}
+ if(h.g)st=h.g}).catch(e=>note=e.message);
+const pic=(p,x,y,s)=>{if(p.im.width){const m=Math.min(p.im.width,p.im.height);g.drawImage(p.im,(p.im.width-m)/2,(p.im.height-m)/2,m,m,x-s/2,y-s/2,s,s)}};
+function frame(t){x+=(tx-x)*.4;y+=(ty-y)*.4;g.fillStyle='#080a18';g.fillRect(0,0,W,H);
+ const hot=held&&y<H*.26;g.strokeStyle=name?'#35ff8a':'#556';g.lineWidth=hot?10:3;g.beginPath();g.arc(W/2,H*.13,(hot?62:50)+4*Math.sin(t/250),0,7);g.stroke();
+ g.fillStyle='#fff';g.textAlign='center';g.font='16px sans-serif';g.fillText(name||'…',W/2,H*.13+5);g.fillText(note,W/2,H*.25);
+ for(const p of pics)if(p!==held)pic(p,p.x,p.y,S-8);
+ if(held){g.shadowColor='#35ff8a';g.shadowBlur=30;pic(held,x,y,S*.9);g.shadowBlur=0}
+ if(fly){fly.y-=18;fly.s*=.93;pic(fly.p,fly.x,fly.y,S*fly.s);if(fly.s<.05)fly=null}
+ if(got){const k=Math.min(1,(t-got.t)/500),im=got.im,w=W*.9*k;if(im.width)g.drawImage(im,(W-w)/2,H/2-w*im.height/im.width/2,w,w*im.height/im.width);if(t-got.t>4000)got=null}
+ g.strokeStyle=st=='fist'?'#ffd23f':'#fff';g.lineWidth=3;g.beginPath();g.arc(x,y,st=='fist'?14:26,0,7);g.stroke();
+ requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+</script>
