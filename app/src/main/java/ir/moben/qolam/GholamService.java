@@ -44,7 +44,11 @@ public class GholamService extends Service implements RecognitionListener {
       h.postDelayed(pending, 450);
     }
   }
-  boolean named(String s) { return s.matches(".*(غلام|قلام|غلم|غلوم|قلوم|گلام|غولام|علام|کلام).*"); }
+  boolean named(String s) {
+    if (s.matches(".*(غلام|قلام|غلم|غلوم|قلوم|گلام|غولام|علام|کلام).*")) return true;
+    for (String t : s.split(" ")) if (t.length() > 2 && !t.equals("سلام") && !t.equals("غلط") && Names.lev(t, "غلام") <= 1) return true;
+    return false;
+  }
   boolean process(String s) {
     say("شنیدم: " + s);
     boolean name = named(s);
@@ -296,6 +300,7 @@ public class GholamService extends Service implements RecognitionListener {
     Hands.me.scroll(true); h.postDelayed(() -> { if (Hands.me != null) findChat(name, tries-1); }, 700);
   }
   boolean extra(String s) {
+    if (c(s,"منظومه","شمسی","سیاره")) { Mouse.stop(); go(new Intent(this, Magic.class).putExtra("p","nur.html#solar").addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)); talk("nur"); return true; }
     if (recording) {
       if (c(s,"بفرست")) { recording = false; send(); stay(); }
       else if (c(s,"لغو","کنسل")) { recording = false; if (ready()) Hands.me.press("cancel","delete","لغو","حذف"); stay(); }

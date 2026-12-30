@@ -5,6 +5,7 @@ public class Magic extends Activity {
   WebView web;
   protected void onCreate(Bundle b) {
     super.onCreate(b);
+    if (checkSelfPermission("android.permission.CAMERA") != 0) requestPermissions(new String[]{"android.permission.CAMERA"}, 1);
     getWindow().addFlags(128);
     getWindow().getDecorView().setSystemUiVisibility(5894);
     web = new WebView(this); setContentView(web);
@@ -28,6 +29,7 @@ public class Magic extends Activity {
       }
     });
   }
+  public void onRequestPermissionsResult(int c, String[] p, int[] g) { web.reload(); }
   protected void onStop() { super.onStop(); finish(); }
   protected void onDestroy() { web.destroy(); super.onDestroy(); }
 }

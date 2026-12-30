@@ -1,6 +1,6 @@
 <!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
-<style>body{margin:0;background:#000;overflow:hidden}video,canvas{position:fixed;inset:0;width:100%;height:100%}video{object-fit:cover;transform:scaleX(-1);filter:brightness(.45)}p{position:fixed;bottom:20px;color:#f88}</style>
-<video muted playsinline></video><canvas></canvas><p></p>
+<style>body{margin:0;background:#000;overflow:hidden}canvas{position:fixed;inset:0;width:100%;height:100%}video{position:fixed;width:2px;height:2px;opacity:.01}p{position:fixed;bottom:20px;width:100%;text-align:center;color:#fff;font-family:sans-serif}</style>
+<video muted autoplay playsinline></video><canvas></canvas><p dir="rtl">دارم دوربین رو باز می‌کنم…</p>
 <script type="module">
 import {HandLandmarker,FilesetResolver} from './vision_bundle.mjs';
 const v=document.querySelector('video'),c=document.querySelector('canvas'),g=c.getContext('2d'),W=c.width=innerWidth,H=c.height=innerHeight,T=6.2832;
@@ -12,15 +12,29 @@ const sphere=(()=>{const p=[],e=[];for(let j=1;j<8;j++){const a=j/8*3.1416,r=rin
 const shapes=[[solid(28,.8,.8),'#e8ecff'],[sphere,'#3fe8ff'],[solid(4,1,1,.08),'#3dff8a'],[solid(4,1.2,0),'#ffe14a'],[solid(4,1,1,.72),'#ff9a3c'],[solid(5,1,.65,.8),'#ff4fd0'],[heart,'#ff2d55']];
 const curve=(n,f)=>{const p=[...Array(n)].map((_,i)=>f(i/n*T));return{p,e:loop(p,0)}};
 const heart=(()=>{const p=[],e=[];for(const z of[-.3,-.15,0,.15,.3]){const h=curve(30,a=>{const k=1-Math.abs(z);return[Math.sin(a)**3*1.2*k,-(13*Math.cos(a)-5*Math.cos(2*a)-2*Math.cos(3*a)-Math.cos(4*a))/13*k,z]});e.push(...loop(h.p,p.length));p.push(...h.p)}return{p,e}})();
+let solar=location.hash=='#solar';
+const PL=[['عطارد','#bbb',3,4.1],['زهره','#f3c27a',5,1.6],['زمین','#4aa8ff',5.5,1],['مریخ','#ff6a3c',4,.53],['مشتری','#e0b084',12,.25],['زحل','#f5dd90',10,.17],['اورانوس','#8ff0f0',7,.11],['نپتون','#5a7cff',7,.08]];
+function planets(t){const R=Math.min(W*.48,Math.max(W*.25,size*2.2)),u=R/190,sq=.25+Math.min(.5,Math.max(0,y/H-.2)),T0=t/1000;
+ const dot=(a,b,r,col,glow)=>{g.shadowColor=col;g.shadowBlur=glow;g.fillStyle=col;g.beginPath();g.arc(a,b,r*u,0,T);g.fill();g.shadowBlur=0};
+ g.globalCompositeOperation='source-over';g.font='12px sans-serif';g.textAlign='center';
+ const list=PL.map((p,i)=>{const rr=R*(.2+i*.115),a=T0*p[3]*.9+i*2.4;g.globalAlpha=.35;g.strokeStyle=p[1];g.lineWidth=1;g.beginPath();g.ellipse(x,y,rr,rr*sq,0,0,T);g.stroke();return{p,a,px:x+Math.cos(a)*rr,py:y+Math.sin(a)*rr*sq}});
+ list.push({sun:1,py:y});list.sort((a,b)=>a.py-b.py);g.globalAlpha=1;
+ for(const o of list){if(o.sun){dot(x,y,17+Math.sin(T0*3),'#ffb020',45);continue}
+  const[name,col,r]=o.p;dot(o.px,o.py,r,col,12);
+  if(name=='زحل'){g.strokeStyle=col;g.lineWidth=2.5*u;g.beginPath();g.ellipse(o.px,o.py,r*2.1*u,r*.7*u,-.4,0,T);g.stroke()}
+  if(name=='زمین')dot(o.px+Math.cos(T0*5)*11*u,o.py+Math.sin(T0*5)*5*u,1.8,'#ddd',4);
+  g.fillStyle='#fff';g.fillText(name,o.px,o.py-r*u-7)}}
 let marks=[],sparks=[],wave=0,old=4,want=4,shape=4,votes=[],x=W/2,y=H/3,tx=x,ty=y,size=80,ts=80,spin=0,tilt=0,echo=[];
-function draw(t){g.clearRect(0,0,W,H);
+function draw(t){g.globalCompositeOperation='source-over';g.fillStyle='#000';g.fillRect(0,0,W,H);
+ if(v.videoWidth){const k=Math.max(W/v.videoWidth,H/v.videoHeight),w=v.videoWidth*k,h=v.videoHeight*k;g.save();g.globalAlpha=.45;g.translate(W,0);g.scale(-1,1);g.drawImage(v,(W-w)/2,(H-h)/2,w,h);g.restore();document.querySelector('p').style.opacity=marks.length?0:1}
  x+=(tx-x)*.35;y+=(ty-y)*.35;size+=(ts-size)*.25;spin+=.025;
  echo.unshift({x,y,size,a:spin+tilt,b:.5+Math.sin(t/1300)*.45});if(echo.length>7)echo.pop();
  const [s,color]=shapes[shape];g.globalCompositeOperation='lighter';g.strokeStyle=color;
- for(let k=echo.length-1;k>=0;k--){const q=echo[k],C=Math.cos(q.a),S=Math.sin(q.a),cb=Math.cos(q.b),sb=Math.sin(q.b);
+ for(let k=solar?-1:echo.length-1;k>=0;k--){const q=echo[k],C=Math.cos(q.a),S=Math.sin(q.a),cb=Math.cos(q.b),sb=Math.sin(q.b);
   const P=s.p.map(([X,Y,Z])=>{const a=X*C-Z*S,z=X*S+Z*C,b=Y*cb-z*sb,d=Y*sb+z*cb,f=4/(4+d);return[q.x+a*q.size*f,q.y+b*q.size*f]});
   g.beginPath();for(const [i,j] of s.e){g.moveTo(...P[i]);g.lineTo(...P[j])}
   if(!k){g.globalAlpha=.2;g.lineWidth=9;g.stroke()}g.globalAlpha=k?.28*(1-k/7):1;g.lineWidth=k?1:2.5;g.stroke()}
+ if(solar){planets(t);g.globalCompositeOperation='lighter'}
  if(shape!=old){old=shape;wave=1;for(let i=0;i<50;i++){const a=Math.random()*T,f=3+Math.random()*9;sparks.push({x,y,vx:Math.cos(a)*f,vy:Math.sin(a)*f,l:1,c:color})}}
  if(wave){g.globalAlpha=Math.max(0,1-wave/300);g.lineWidth=3;g.beginPath();g.arc(x,y,wave,0,T);g.stroke();wave=wave>300?0:wave+12}
  g.globalAlpha=.5;g.lineWidth=1.5;for(const k of[1,-1]){g.beginPath();g.ellipse(x,y,size*1.9,size*.45,k*.5+t/1500,0,T);g.stroke()}
@@ -33,7 +47,8 @@ function draw(t){g.clearRect(0,0,W,H);
 requestAnimationFrame(draw);
 const d=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
 try{
- v.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:640,height:480}});await v.play();
+ for(let i=0;;i++){try{v.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:640,height:480}});break}catch(e){if(i>3)throw e;await new Promise(r=>setTimeout(r,700))}}
+ v.play();document.querySelector('p').textContent='دستت رو نشون بده';
  const f=await FilesetResolver.forVisionTasks('./wasm');
  const make=delegate=>HandLandmarker.createFromOptions(f,{baseOptions:{modelAssetPath:'./hand.task',delegate},runningMode:'VIDEO',numHands:2,minHandDetectionConfidence:.55,minTrackingConfidence:.55});
  const hl=await make('GPU').catch(()=>make('CPU'));
@@ -48,9 +63,10 @@ try{
   let n=[8,12,16,20].filter(i=>d(w[i],w[0])>d(w[i-2],w[0])*1.15).length+(d(w[4],w[17])>d(w[3],w[17])*1.12?1:0);
   const open=i=>d(w[i],w[0])>d(w[i-2],w[0])*1.15;
   if(open(8)&&open(20)&&!open(12)&&!open(16))n=6;
+  if(B&&n==5&&[8,12,16,20].every(i=>d(B.w[i],B.w[0])>d(B.w[i-2],B.w[0])*1.15))solar=true;else if(n==0)solar=false;
   votes.push(n);if(votes.length>6)votes.shift();if(votes.filter(z=>z==n).length>=4)shape=n;
   tx=A.pos[0];ty=Math.max(90,A.pos[1]-H*.22);tilt=(A.l[9].x-A.l[0].x)*6;
   ts=B?Math.max(30,Math.min(W*.6,(d(B.w[4],B.w[8])/d(B.w[0],B.w[9]))*W*.3)):Math.max(40,Math.min(W*.4,d(A.l[0],A.l[9])*W*.9));
  },33);
-}catch(e){document.querySelector('p').textContent=e.message}
+}catch(e){document.querySelector('p').textContent='خطای دوربین: '+e.name+' '+e.message}
 </script>
