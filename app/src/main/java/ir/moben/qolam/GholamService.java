@@ -7,27 +7,27 @@ public class GholamService extends Service implements RecognitionListener {
   static boolean running; static String status = "خاموش"; static Runnable ui;
   Model model; Ear speech; Robot robot; boolean awake, busy, dead, camOpen, typing; String raw = ""; static GholamService self; PowerManager.WakeLock lock;
   Handler h = new Handler(Looper.getMainLooper());
-  Runnable sleep = () -> { awake = false; typing = false; recording = false; quiet(false); game = 0; closeMenu(); if (!camOpen) robot.hide(); };
+  Runnable sleep = () -> { awake = false; typing = false; recording = false; quiet(false); game = 0; if (!camOpen) robot.hide(); };
   public IBinder onBind(Intent i) { return null; }
   public int onStartCommand(Intent i, int f, int id) { return START_STICKY; }
   void say(String s) { status = s; if (ui != null) ui.run(); }
   public void onCreate() {
     super.onCreate(); running = true; self = this; say("دارم آماده می‌شم...");
-    getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel("g","غلام",2));
-    startForeground(1, new Notification.Builder(this,"g").setSmallIcon(R.drawable.icon).setContentTitle("غلام آماده‌ست").build());
+    getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel("g","نوا",2));
+    startForeground(1, new Notification.Builder(this,"g").setSmallIcon(R.drawable.icon).setContentTitle("نوا آماده‌ست").build());
     lock = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "qolam:l"); lock.acquire();
     robot = new Robot(this); h.postDelayed(alive, 120000);
     registerReceiver(battery, new android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED));
     StorageService.unpack(this, "model-fa", "model", m -> {
       if (dead) return;
-      try { model = m; speech = new Ear(new Recognizer(m,16000f)); speech.startListening(this); say("آماده‌ام، بگو: غلام"); }
+      try { model = m; speech = new Ear(new Recognizer(m,16000f)); speech.startListening(this);
+        StorageService.unpack(this, "model-en", "model2", m2 -> { try { speech.onEnglish = this::english; speech.en = new Recognizer(m2,16000f); } catch (Exception x) { onError(x); } }, this::onError);
+        say("آماده‌ام، بگو: نوا"); }
       catch (Exception e) { onError(e); }
     }, this::onError);
   }
   static String norm(String s) { return s.replace('ي','ی').replace('ك','ک').replace('آ','ا').replace("\u200c"," ").trim(); }
-  static boolean has(String s, String... words) { for (String w : words) { if (s.contains(w)) return true;
-      if (w.length() > 3 && !w.contains(" ")) for (String t : s.split(" ")) if (t.length() > 3 && Names.lev(t,w) <= 1) return true; }
-    return false; }
+  static boolean has(String s, String... words) { return c(s, words); }
   String last = ""; Runnable pending;
   void heard(String json, String field) {
     if (busy) return;
@@ -41,13 +41,27 @@ public class GholamService extends Service implements RecognitionListener {
     if (awake || named(s)) {
       robot.show();
       pending = () -> { if (!busy && process(s)) speech.reset(); last = ""; };
-      h.postDelayed(pending, 450);
+      h.postDelayed(pending, 380);
     }
   }
   boolean named(String s) {
-    if (s.matches(".*(غلام|قلام|غلم|غلوم|قلوم|گلام|غولام|علام|کلام).*")) return true;
-    for (String t : s.split(" ")) if (t.length() > 2 && !t.equals("سلام") && !t.equals("غلط") && Names.lev(t, "غلام") <= 1) return true;
+    for (String t : s.split(" ")) if (t.matches("نوا|نووا|نوبا|نوای|نووای|نواا")) return true;
     return false;
+  }
+  // English speech is turned into the Persian command words
+  void english(String json) {
+    if (busy) return;
+    String e;
+    try { e = new JSONObject(json).optString("text"); } catch (Exception x) { return; }
+    boolean name = e.matches(".*\\b(nova|no va|nover)\\b.*");
+    if (e.isEmpty() || (!awake && !name)) return;
+    String[] map = {"nova","نوا","no va","نوا","nover","نوا","scroll down","برو پایین","go down","برو پایین","scroll up","برو بالا","go up","برو بالا",
+      "what time is it","ساعت چنده","go back","برگرد","go home","صفحه اصلی","take a photo","عکس بگیر","take a picture","عکس بگیر","tell me a joke","جوک بگو",
+      "open","باز کن","close","ببند","gallery","گالری","camera","دوربین","call","زنگ بزن","mouse","موس","module","ماژول","share","شیر","settings","تنظیمات","sleep","بخواب","the","","please",""};
+    String t = " " + e + " ";
+    for (int i = 0; i < map.length; i += 2) t = t.replace(" " + map[i] + " ", " " + map[i+1] + " ");
+    t = norm(t.replaceAll(" +", " "));
+    if (t.matches(".*[ء-ی].*") && process(t)) speech.reset();
   }
   boolean process(String s) {
     say("شنیدم: " + s);
@@ -96,7 +110,7 @@ public class GholamService extends Service implements RecognitionListener {
       int wait = camOpen ? 200 : 2500;
       if (!camOpen) openCamera();
       finish("ok", null);
-      h.postDelayed(() -> { if (Hands.me != null) Hands.me.shoot(); else say("برای عکس، دسترس‌پذیری غلام را خاموش و دوباره روشن کن"); }, wait);
+      h.postDelayed(() -> { if (Hands.me != null) Hands.me.shoot(); else say("برای عکس، دسترس‌پذیری نوا را خاموش و دوباره روشن کن"); }, wait);
       return true;
     }
     if (has(s,"زنگ") || (s.contains("تماس") && has(s,"بگیر","بزن"))) { call(s); return true; }
@@ -140,11 +154,8 @@ public class GholamService extends Service implements RecognitionListener {
     top.sort((a, b) -> Double.compare((double)all.get(b)[0], (double)all.get(a)[0]));
     double best = (double)all.get(top.get(0))[0];
     if (best >= 2 && (top.size() == 1 || (double)all.get(top.get(1))[0] < best)) { dial((String)all.get(top.get(0))[1], top.get(0), card, true); return; }
-    String[] names = top.subList(0, Math.min(3, top.size())).toArray(new String[0]);
-    choose(names, i -> {
-      String num = (String)all.get(names[i])[1];
-      prefs().edit().putString(key, names[i] + "|" + num).apply(); dial(num, names[i], card, true);
-    });
+    if (best < 0.6) { say("مخاطب پیدا نشد: " + want); finish("no", null); return; }
+    go(new Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", (String)all.get(top.get(0))[1], null))); say(top.get(0)); finish("ok", null);
   }
   void dial(String number, String name, int card, boolean sure) {
     say("تماس با " + name);
@@ -152,20 +163,6 @@ public class GholamService extends Service implements RecognitionListener {
     finish("call", () -> { if (card >= 0) callWith(i.getData(), card); else go(i); stay(); });
   }
   android.content.SharedPreferences prefs() { return getSharedPreferences("learn", 0); }
-  java.util.function.IntConsumer pick; android.view.View menu; int options;
-  void choose(String[] labels, java.util.function.IntConsumer then) {
-    closeMenu(); pick = then; options = labels.length;
-    android.widget.LinearLayout box = new android.widget.LinearLayout(this); box.setOrientation(1); box.setPadding(30,30,30,30); box.setBackgroundColor(0xF2F2F2F7);
-    for (int k = 0; k <= labels.length; k++) {
-      android.widget.Button b = new android.widget.Button(this); int n = k;
-      b.setText(k < labels.length ? (k+1) + ".  " + labels[k] : "هیچکدام"); b.setOnClickListener(v -> select(n)); box.addView(b);
-    }
-    android.view.WindowManager.LayoutParams l = new android.view.WindowManager.LayoutParams(-1, -2, 2038, 8, -3); l.gravity = 80;
-    getSystemService(android.view.WindowManager.class).addView(box, l); menu = box;
-    talk("which");
-  }
-  void select(int n) { java.util.function.IntConsumer p = pick; int max = options; closeMenu(); if (p != null && n >= 0 && n < max) p.accept(n); }
-  void closeMenu() { pick = null; if (menu != null) getSystemService(android.view.WindowManager.class).removeView(menu); menu = null; }
   void callWith(Uri number, int card) {
     try {
       TelecomManager t = getSystemService(TelecomManager.class);
@@ -180,14 +177,14 @@ public class GholamService extends Service implements RecognitionListener {
     int words = s.split(" ").length;
     if (words <= 3 && has(s,"وایسا","وایستا","صبر کن","تمام")) { typing = false; finish("ok", null); return; }
     if (words <= 6 && s.contains("پاک کن")) { erase(s); return; }
-    String t = raw.replaceFirst("^(غلام )?(بنویس)? ?", "");
+    String t = raw.replaceFirst("^(نوا )?(بنویس)? ?", "");
     if (s.endsWith("بفرست")) {
       type(t.substring(0, Math.max(0, t.lastIndexOf("بفرست"))));
       typing = false; h.postDelayed(() -> { send(); finish("ok", null); }, 400); return;
     }
     type(t);
   }
-  boolean ready() { if (Hands.me != null) return true; say("دسترس‌پذیری غلام را خاموش و روشن کن"); return false; }
+  boolean ready() { if (Hands.me != null) return true; say("دسترس‌پذیری نوا را خاموش و روشن کن"); return false; }
   void type(String t) { if (!t.trim().isEmpty() && ready() && !Hands.me.type(t.trim())) say("اول روی کادر نوشتن بزن"); }
   void send() { if (ready() && !Hands.me.send()) say("دکمه‌ی ارسال پیدا نشد"); }
   void erase(String s) {
@@ -222,10 +219,8 @@ public class GholamService extends Service implements RecognitionListener {
     all.sort((m, n) -> Double.compare((double)n[0], (double)m[0]));
     if (all.isEmpty()) { say("برنامه پیدا نشد: " + q); finish("noapp", null); return; }
     if ((double)all.get(0)[0] >= 5) { launch((String)all.get(0)[2], token); return; }
-    int count = Math.min(3, all.size()); String[] names = new String[count];
-    for (int i = 0; i < count; i++) names[i] = (String)all.get(i)[1];
-    String t = token;
-    choose(names, i -> { String pkg = (String)all.get(i)[2]; prefs().edit().putString("a:" + q, pkg).apply(); launch(pkg, t); });
+    if ((double)all.get(0)[0] < 0.55) { say("برنامه پیدا نشد: " + q); finish("noapp", null); return; }
+    launch((String)all.get(0)[2], token);
   }
   void launch(String pkg, String token) {
     viewing = token != null && token.equals("gallery"); camOpen = false; go(getPackageManager().getLaunchIntentForPackage(pkg)); finish("ok", null);
@@ -263,7 +258,23 @@ public class GholamService extends Service implements RecognitionListener {
       robot.mood = Math.random() < 0.5 ? 0 : 1; robot.show(); h.postDelayed(sleep, 3500); }
     h.postDelayed(this, 240000 + (int)(Math.random()*240000));
   } };
-  static boolean c(String s, String... w) { for (String x : w) if (s.contains(x)) return true; return false; }
+  // same-sounding letters count as equal, and long words may be one letter off
+  static String key(String w) {
+    return w.replaceAll("[وعء]","").replace('ق','غ').replace('ح','ه').replaceAll("[صث]","س").replaceAll("[ذضظ]","ز").replace('ط','ت');
+  }
+  static boolean c(String s, String... words) {
+    for (String x : words) {
+      if (s.contains(x)) return true;
+      boolean all = true;
+      for (String part : x.trim().split(" ")) {
+        String k = key(part); boolean found = false;
+        for (String t : s.split(" ")) { String q = key(t); if ((k.length() > 1 && q.equals(k)) || (k.length() > 4 && Names.lev(q,k) <= 1)) { found = true; break; } }
+        if (!found) { all = false; break; }
+      }
+      if (all) return true;
+    }
+    return false;
+  }
   void talk(String... files) { awake = true; robot.mood = 1; robot.show(); stay(); chain(files, 0); }
   void chain(String[] f, int i) { if (i < f.length) play(f[i], () -> chain(f, i+1)); }
   static int number(String s) {
@@ -300,6 +311,9 @@ public class GholamService extends Service implements RecognitionListener {
     Hands.me.scroll(true); h.postDelayed(() -> { if (Hands.me != null) findChat(name, tries-1); }, 700);
   }
   boolean extra(String s) {
+    boolean leave = c(s,"بیرون","خارج","ببند","بسته");
+    if (leave && (c(s,"دوربین") || (!viewing && c(s,"بیرون","خارج")))) {
+      camOpen = false; Mouse.stop(); go(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)); finish("ok", null); return true; }
     if (c(s,"منظومه","شمسی","سیاره")) { Mouse.stop(); go(new Intent(this, Magic.class).putExtra("p","nur.html#solar").addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)); talk("nur"); return true; }
     if (recording) {
       if (c(s,"بفرست")) { recording = false; send(); stay(); }
@@ -308,21 +322,16 @@ public class GholamService extends Service implements RecognitionListener {
     }
     if (c(s,"ویس بگیر","ویس بده","صدا ضبط کن")) { if (ready()) { recording = true; robot.show(); stay(); h.removeCallbacks(sleep); h.postDelayed(sleep, 120000); Hands.me.voice(); } return true; }
     if (c(s,"پیوی","پی وی","چت ")) {
-      String name = s.replaceAll("غلام|پیوی|پی وی|چت|باز کن| رو | را |برو تو|تو ", " ").replaceAll(" +", " ").trim();
+      String name = s.replaceAll("نوا|پیوی|پی وی|چت|باز کن| رو | را |برو تو|تو ", " ").replaceAll(" +", " ").trim();
       if (!name.isEmpty() && ready()) { stay(); findChat(name, 6); return true; }
     }
     if (c(s,"برو پایین","بیا پایین","پایین برو","اسکرول پایین")) { if (ready()) Hands.me.scroll(true); stay(); return true; }
     if (c(s,"برو بالا","بیا بالا","بالا برو","اسکرول بالا")) { if (ready()) Hands.me.scroll(false); stay(); return true; }
     if (c(s,"راهنما","کمک")) { go(new Intent(this, Magic.class).putExtra("p","help.html").addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)); finish("ok", null); return true; }
-    if (said(s,"پرتاب|پرتاپ|پرتابه|پرتو") && !c(s,"ببند")) { Mouse.stop(); go(new Intent(this, Toss.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)); talk("toss"); return true; }
-    if (pick != null) {
-      int n = s.contains("اول") ? 1 : s.contains("دوم") ? 2 : s.contains("سوم") ? 3 : number(s);
-      if (n > 0) select(n-1); else if (c(s,"هیچ","ولش","لغو")) closeMenu();
-      return true;
-    }
+    if (said(s,"شیر|شایر|شییر|شیعر|شعر|شئر|شیرینگ|share") && !c(s,"ببند")) { Mouse.stop(); go(new Intent(this, Toss.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)); talk("toss"); return true; }
     if (c(s,"فراموش کن")) { prefs().edit().clear().apply(); talk("ok"); return true; }
     if (c(s,"سرچ کن","جستجو کن")) {
-      String q = s.replaceAll("غلام|سرچ کن|جستجو کن|تو |توی |در |یوتیوب|گوگل| رو | را ", " ").trim();
+      String q = s.replaceAll("نوا|سرچ کن|جستجو کن|تو |توی |در |یوتیوب|گوگل| رو | را ", " ").trim();
       go(new Intent(Intent.ACTION_VIEW, Uri.parse((s.contains("یوتیوب") ? "https://youtube.com/results?search_query=" : "https://google.com/search?q=") + Uri.encode(q))));
       talk("search"); return true; }
     if (c(s,"بیدارم کن","الارم") && number(s) > 0) {
@@ -337,8 +346,7 @@ public class GholamService extends Service implements RecognitionListener {
     if (c(s,"یادداشت کن")) {
       prefs().edit().putString("note", prefs().getString("note","") + "• " + raw.substring(raw.indexOf("کن")+2).trim() + "\n").apply(); talk("ok"); return true; }
     if (c(s,"یادداشتها","یادداشت ها")) { android.widget.Toast.makeText(this, prefs().getString("note","یادداشتی نیست"), 1).show(); talk("ok"); return true; }
-    if (said(s,"تست|تسط|تیست")) { Mouse.stop(); go(new Intent(this, Magic.class).putExtra("p","test.html").addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)); talk("ok"); return true; }
-    if (said(s,"نور|نورو|نورا|نوور") && !c(s,"ببند","زنگ")) { Mouse.stop(); go(new Intent(this, Magic.class).putExtra("p","nur.html").addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)); talk("nur"); return true; }
+    if (said(s,"ما(ژ|ش|ج|ز|چ)(و|ا)?ل.?|ماژو|ماشو|مدول|ماجرا") && !c(s,"ببند","زنگ")) { Mouse.stop(); go(new Intent(this, Magic.class).putExtra("p","nur.html").addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)); talk("nur"); return true; }
     if (said(s,"موس|ماوس|موز|موش|موسی|موسه|موص|موث|مووس|بوس")) {
       if (c(s,"ببند","خاموش","قطع","بسه")) Mouse.stop(); else if (ready()) Mouse.start(Hands.me);
       talk("ok"); return true; }
@@ -397,6 +405,7 @@ public class GholamService extends Service implements RecognitionListener {
     play(file, () -> { if (then != null) then.run(); });
   }
   void play(String file, Runnable then) {
+    if (file.equals("ok")) { h.postDelayed(then, 250); return; }
     busy = true; robot.talking = true; if (speech != null) speech.setPause(true);
     boolean[] done = {false};
     Runnable resume = () -> { if (done[0]) return; done[0] = true; busy = false; robot.talking = false; if (speech != null) { speech.reset(); speech.setPause(false); } then.run(); };
@@ -412,7 +421,7 @@ public class GholamService extends Service implements RecognitionListener {
   public void onTimeout() {}
   public void onError(Exception e) { say("خطا: " + e.getMessage()); }
   public void onDestroy() {
-    dead = true; quiet(false); closeMenu(); Mouse.stop(); h.removeCallbacks(alive); unregisterReceiver(battery); self = null; running = false; say("خاموش"); h.removeCallbacksAndMessages(null); robot.remove();
+    dead = true; quiet(false); Mouse.stop(); h.removeCallbacks(alive); unregisterReceiver(battery); self = null; running = false; say("خاموش"); h.removeCallbacksAndMessages(null); robot.remove();
     if (speech != null) { speech.stop(); speech.shutdown(); }
     if (lock.isHeld()) lock.release();
   }

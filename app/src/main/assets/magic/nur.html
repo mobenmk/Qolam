@@ -9,7 +9,6 @@ const loop=(a,k)=>a.map((_,i)=>[k+i,k+(i+1)%a.length]);
 // a prism or pyramid: two rings joined by edges
 function solid(n,r1,r2,h=.8){const a=ring(n,-h,r1,T/8),b=ring(n,h,r2,T/8);return{p:[...a,...b],e:[...loop(a,0),...loop(b,n),...a.map((_,i)=>[i,i+n])]}}
 const sphere=(()=>{const p=[],e=[];for(let j=1;j<8;j++){const a=j/8*3.1416,r=ring(20,-Math.cos(a),Math.sin(a));e.push(...loop(r,p.length));p.push(...r)}return{p,e}})();
-const shapes=[[solid(28,.8,.8),'#e8ecff'],[sphere,'#3fe8ff'],[solid(4,1,1,.08),'#3dff8a'],[solid(4,1.2,0),'#ffe14a'],[solid(4,1,1,.72),'#ff9a3c'],[solid(5,1,.65,.8),'#ff4fd0'],[heart,'#ff2d55']];
 const curve=(n,f)=>{const p=[...Array(n)].map((_,i)=>f(i/n*T));return{p,e:loop(p,0)}};
 const heart=(()=>{const p=[],e=[];for(const z of[-.3,-.15,0,.15,.3]){const h=curve(30,a=>{const k=1-Math.abs(z);return[Math.sin(a)**3*1.2*k,-(13*Math.cos(a)-5*Math.cos(2*a)-2*Math.cos(3*a)-Math.cos(4*a))/13*k,z]});e.push(...loop(h.p,p.length));p.push(...h.p)}return{p,e}})();
 let solar=location.hash=='#solar';
@@ -24,6 +23,7 @@ function planets(t){const R=Math.min(W*.48,Math.max(W*.25,size*2.2)),u=R/190,sq=
   if(name=='زحل'){g.strokeStyle=col;g.lineWidth=2.5*u;g.beginPath();g.ellipse(o.px,o.py,r*2.1*u,r*.7*u,-.4,0,T);g.stroke()}
   if(name=='زمین')dot(o.px+Math.cos(T0*5)*11*u,o.py+Math.sin(T0*5)*5*u,1.8,'#ddd',4);
   g.fillStyle='#fff';g.fillText(name,o.px,o.py-r*u-7)}}
+const shapes=[[solid(28,.8,.8),'#e8ecff'],[sphere,'#3fe8ff'],[solid(4,1,1,.08),'#3dff8a'],[solid(4,1.2,0),'#ffe14a'],[solid(4,1,1,.72),'#ff9a3c'],[solid(5,1,.65,.8),'#ff4fd0'],[heart,'#ff2d55']];
 let marks=[],sparks=[],wave=0,old=4,want=4,shape=4,votes=[],x=W/2,y=H/3,tx=x,ty=y,size=80,ts=80,spin=0,tilt=0,echo=[];
 function draw(t){g.globalCompositeOperation='source-over';g.fillStyle='#000';g.fillRect(0,0,W,H);
  if(v.videoWidth){const k=Math.max(W/v.videoWidth,H/v.videoHeight),w=v.videoWidth*k,h=v.videoHeight*k;g.save();g.globalAlpha=.45;g.translate(W,0);g.scale(-1,1);g.drawImage(v,(W-w)/2,(H-h)/2,w,h);g.restore();document.querySelector('p').style.opacity=marks.length?0:1}
@@ -43,7 +43,7 @@ function draw(t){g.globalCompositeOperation='source-over';g.fillStyle='#000';g.f
   g.fillStyle='#fff';for(const q of m){g.beginPath();g.arc(q[0],q[1],3,0,T);g.fill()}
   for(const i of[4,8,12,16,20])sparks.push({x:m[i][0],y:m[i][1],vx:Math.random()-.5,vy:Math.random()-.5,l:.5,c:color})}
  sparks=sparks.filter(q=>(q.l-=.03)>0).slice(-500);for(const q of sparks){q.x+=q.vx;q.y+=q.vy;g.globalAlpha=q.l;g.fillStyle=q.c;g.fillRect(q.x,q.y,3,3)}
- g.globalAlpha=1;requestAnimationFrame(draw)}
+ g.globalAlpha=1;g.fillStyle='#9cf';g.font='13px sans-serif';g.fillText('hands '+marks.length+' · shape '+shape+' · fps '+Math.round(1000/Math.max(1,t-(draw.t||0))),14,26);draw.t=t;requestAnimationFrame(draw)}
 requestAnimationFrame(draw);
 const d=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
 try{

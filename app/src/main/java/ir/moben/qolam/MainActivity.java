@@ -13,7 +13,7 @@ public class MainActivity extends Activity {
     box = new LinearLayout(this); box.setOrientation(1); box.setPadding(dp(24),dp(40),dp(24),dp(24));
     ScrollView s = new ScrollView(this); s.setBackgroundColor(0xFFF2F2F7); s.addView(box); setContentView(s);
     Robot r = new Robot(this); r.open = 1; box.addView(r, new LinearLayout.LayoutParams(-1,dp(130)));
-    text("غلام", 34, 0xFF000000);
+    text("نوا", 34, 0xFF000000);
     status = text("", 16, 0xFF6E6E73);
     status.setBackground(round(0xFFFFFFFF)); status.setPadding(dp(16),dp(22),dp(16),dp(22));
     power = button("", 0xFF007AFF, -1, v -> {
@@ -46,7 +46,7 @@ public class MainActivity extends Activity {
     if (checkSelfPermission(media()[0]) != 0) return "میکروفون و گالری";
     if (!Settings.canDrawOverlays(this)) return "نمایش روی برنامه‌ها";
     String a = Settings.Secure.getString(getContentResolver(), "enabled_accessibility_services");
-    if (a == null || !a.contains(getPackageName())) return "دسترس‌پذیری (غلام را روشن کن)";
+    if (a == null || !a.contains(getPackageName())) return "دسترس‌پذیری (نوا را روشن کن)";
     if (!getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName())) return "باتری بدون محدودیت";
     if (xiaomi() && !getPreferences(0).getBoolean("miui", false)) return "پنجره در پس‌زمینه";
     return null;

@@ -4,7 +4,7 @@ import org.vosk.Recognizer; import org.vosk.android.RecognitionListener;
 
 // own microphone loop: echo and noise removal, shorter chunks
 class Ear {
-  final Recognizer rec; final Handler h = new Handler(Looper.getMainLooper());
+  final Recognizer rec; volatile Recognizer en; java.util.function.Consumer<String> onEnglish; final Handler h = new Handler(Looper.getMainLooper());
   volatile boolean run, paused, clear; Thread t;
   Ear(Recognizer r) { rec = r; }
   void startListening(RecognitionListener l) {
@@ -22,13 +22,15 @@ class Ear {
         while (run) {
           int n = a.read(buf, 0, buf.length);
           if (n <= 0 || paused) continue;
-          if (clear) { clear = false; rec.reset(); }
+          if (clear) { clear = false; rec.reset(); if (en != null) en.reset(); }
           int peak = 0;
           for (int i = 0; i < n; i++) peak = Math.max(peak, Math.abs(buf[i]));
           level = Math.max(peak, level * 0.97f);
           float gain = level > 500 ? Math.max(1f, Math.min(6f, 14000f / level)) : 1f;
           for (int i = 0; i < n; i++) buf[i] = (short)Math.max(-32768, Math.min(32767, buf[i] * gain));
           boolean end = rec.acceptWaveForm(buf, n);
+          Recognizer e2 = en;
+          if (e2 != null && e2.acceptWaveForm(buf, n)) { String j = e2.getResult(); h.post(() -> { if (run && !paused) onEnglish.accept(j); }); }
           String json = end ? rec.getResult() : rec.getPartialResult();
           h.post(() -> { if (!run || paused) return; if (end) l.onResult(json); else l.onPartialResult(json); });
         }

@@ -1,26 +1,49 @@
 <!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
-<style>body{margin:0;background:#080a18;overflow:hidden}canvas{position:fixed;inset:0;width:100%;height:100%}</style><canvas></canvas>
+<style>body{margin:0;background:#060814;overflow:hidden}canvas{position:fixed;inset:0;width:100%;height:100%}</style><canvas></canvas>
 <script type="module">
-import {track} from './hand.mjs';
-const c=document.querySelector('canvas'),g=c.getContext('2d'),W=c.width=innerWidth,H=c.height=innerHeight,S=W/3;
-const pics=JSON.parse(B.list()).map((id,i)=>{const im=new Image();im.src=B.thumb(id);const x=i%3*S+S/2,y=H*.34+(i/3|0)*S+S/2;return{id,im,x,y}});
-let name='',x=W/2,y=H/2,tx=x,ty=y,held=null,st='',note='دنبال گوشی دیگه…',got=null,fly=null;
-window.peer=n=>{name=n;note=''};
-window.got=u=>{const im=new Image();im.src=u;got={im,t:performance.now()};note='عکس رسید'};
-window.sent=ok=>note=ok?'فرستاده شد':'فرستاده نشد، دوباره امتحان کن';
-track(h=>{if(!h)return;tx=h.mx*W;ty=h.my*H;
- if(h.g=='fist'&&st!='fist')held=pics.find(p=>Math.abs(p.x-tx)<S/2&&Math.abs(p.y-ty)<S/2)||null;
- if(h.g=='open'&&held){if(y<H*.26&&name){B.send(held.id);fly={p:held,x,y,s:1};note='در حال ارسال…'}held=null}
- if(h.g)st=h.g}).catch(e=>note=e.message);
-const pic=(p,x,y,s)=>{if(p.im.width){const m=Math.min(p.im.width,p.im.height);g.drawImage(p.im,(p.im.width-m)/2,(p.im.height-m)/2,m,m,x-s/2,y-s/2,s,s)}};
-function frame(t){x+=(tx-x)*.4;y+=(ty-y)*.4;g.fillStyle='#080a18';g.fillRect(0,0,W,H);
- const hot=held&&y<H*.26;g.strokeStyle=name?'#35ff8a':'#556';g.lineWidth=hot?10:3;g.beginPath();g.arc(W/2,H*.13,(hot?62:50)+4*Math.sin(t/250),0,7);g.stroke();
- g.fillStyle='#fff';g.textAlign='center';g.font='16px sans-serif';g.fillText(name||'…',W/2,H*.13+5);g.fillText(note,W/2,H*.25);
- for(const p of pics)if(p!==held)pic(p,p.x,p.y,S-8);
- if(held){g.shadowColor='#35ff8a';g.shadowBlur=30;pic(held,x,y,S*.9);g.shadowBlur=0}
- if(fly){fly.y-=18;fly.s*=.93;pic(fly.p,fly.x,fly.y,S*fly.s);if(fly.s<.05)fly=null}
- if(got){const k=Math.min(1,(t-got.t)/500),im=got.im,w=W*.9*k;if(im.width)g.drawImage(im,(W-w)/2,H/2-w*im.height/im.width/2,w,w*im.height/im.width);if(t-got.t>4000)got=null}
- g.strokeStyle=st=='fist'?'#ffd23f':'#fff';g.lineWidth=3;g.beginPath();g.arc(x,y,st=='fist'?14:26,0,7);g.stroke();
+import {HandLandmarker,FilesetResolver} from './vision_bundle.mjs';
+const c=document.querySelector('canvas'),g=c.getContext('2d'),W=c.width=innerWidth,H=c.height=innerHeight,S=(W-32)/3,TOP=H*.22;
+const items=JSON.parse(B.list()).map(([id,v])=>({id,v,im:null}));
+let name='',note='دنبال گوشی دیگه…',x=W/2,y=H/2,tx=x,ty=y,scroll=0,vel=0,held=null,st='',other='',lastY=0,fly=0,hover=null;
+const sel=new Set();
+window.peer=n=>{name=n;note=''};window.got=n=>note=n+' فایل رسید ✓';window.sent=ok=>note=ok?'فرستاده شد ✓':'فرستاده نشد';
+const at=(px,py)=>{if(py<TOP)return null;const i=Math.floor((py-TOP+scroll)/(S+8))*3+Math.max(0,Math.min(2,Math.floor((px-8)/(S+8))));return items[i]||null};
+function card(a,b,w,h){g.beginPath();g.roundRect(a,b,w,h,18)}
+function tile(it,a,b,s){g.save();card(a,b,s,s);g.fillStyle='#151a33';g.fill();g.clip();const im=it.im;
+ if(im&&im.width){const m=Math.min(im.width,im.height);g.drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,a,b,s,s)}g.restore();
+ if(it.v){g.fillStyle='#fff';g.font='18px sans-serif';g.fillText('▶',a+16,b+s-12)}
+ if(sel.has(it)){card(a,b,s,s);g.strokeStyle='#5ef0ff';g.lineWidth=4;g.stroke();g.fillStyle='#5ef0ff';g.beginPath();g.arc(a+s-16,b+16,11,0,7);g.fill();g.fillStyle='#000';g.fillText('✓',a+s-16,b+22)}}
+function frame(t){x+=(tx-x)*.45;y+=(ty-y)*.45;scroll=Math.max(0,Math.min(Math.ceil(items.length/3)*(S+8)-(H-TOP),scroll+vel));scroll=Math.max(0,scroll);vel*=.9;
+ const bg=g.createLinearGradient(0,0,W,H);bg.addColorStop(0,'#0b1030');bg.addColorStop(1,'#05060f');g.fillStyle=bg;g.fillRect(0,0,W,H);g.textAlign='center';
+ hover=at(x,y);let load=1;
+ items.forEach((it,i)=>{const a=8+i%3*(S+8),b=TOP+(i/3|0)*(S+8)-scroll;if(b<TOP-S||b>H)return;
+  if(!it.im&&load){load=0;it.im=new Image();it.im.src=B.thumb(it.id,it.v)}
+  const z=it===hover&&!held?6:0;tile(it,a-z/2,b-z/2,S+z)});
+ g.fillStyle='#0b1030';g.fillRect(0,0,W,TOP-4);
+ const hot=held&&y<TOP;card(16,40,W-32,TOP-70);g.fillStyle=hot?'#5ef0ff33':'#ffffff14';g.fill();g.strokeStyle=name?'#5ef0ff':'#556';g.lineWidth=hot?5:1.5;g.stroke();
+ g.fillStyle='#fff';g.font='18px sans-serif';g.fillText(name?'📱 '+name:'…',W/2,TOP/2+2);g.font='14px sans-serif';g.fillText(note||(sel.size?sel.size+' انتخاب شده':''),W/2,TOP-10);
+ if(held){held.slice(0,3).reverse().forEach((it,i)=>tile(it,x-S/2+i*8,y-S/2-i*8,S*.85));g.fillStyle='#5ef0ff';g.fillText(held.length+' تا',x,y+S/2+14)}
+ if(fly>0){for(let i=0;i<3;i++){g.strokeStyle=`rgba(94,240,255,${fly})`;g.beginPath();g.arc(W/2,TOP/2,(1-fly)*W*(.4+i*.2),0,7);g.stroke()}fly-=.02}
+ g.strokeStyle=st=='fist'?'#ffd23f':'#fff';g.lineWidth=3;g.beginPath();g.arc(x,y,st=='fist'?14:22,0,7);g.stroke();
  requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
+const d=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
+const pose=w=>{const n=[8,12,16,20].filter(i=>d(w[i],w[0])>d(w[i-2],w[0])*1.1).length;return d(w[4],w[8])<d(w[0],w[9])*.35&&n>1?'pinch':n==0?'fist':n>=3?'open':n==2?'two':'point'};
+try{
+ const v=document.createElement('video');v.muted=true;v.playsInline=true;v.style.cssText='position:fixed;width:2px;height:2px;opacity:.01';document.body.append(v);
+ v.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:640,height:480}});v.play();
+ const f=await FilesetResolver.forVisionTasks('./wasm');
+ const make=delegate=>HandLandmarker.createFromOptions(f,{baseOptions:{modelAssetPath:'./hand.task',delegate},runningMode:'VIDEO',numHands:2});
+ const hl=await make('GPU').catch(()=>make('CPU'));let last=-1;
+ setInterval(()=>{if(v.currentTime==last)return;last=v.currentTime;
+  const r=hl.detectForVideo(v,performance.now());if(!r.landmarks.length){st='';return}
+  // right-hand side moves and grabs, the other hand picks several
+  const hs=r.landmarks.map((l,i)=>({x:1-l[9].x,y:l[9].y,p:pose(r.worldLandmarks[i])})).sort((a,b)=>b.x-a.x),A=hs[0],B2=hs[1];
+  const map=a=>Math.max(0,Math.min(1,(a-.5)*1.6+.5));tx=map(A.x)*W;ty=map(A.y)*H;
+  const p2=B2?B2.p:'';if((p2=='pinch'||p2=='fist')&&other!=p2&&hover){sel.has(hover)?sel.delete(hover):sel.add(hover)}other=p2;
+  if(A.p=='two'){if(st=='two')vel=(lastY-A.y)*H*.5;lastY=A.y}
+  if(A.p=='fist'&&st!='fist'&&hover)held=sel.has(hover)?[...sel]:[hover];
+  if(A.p=='open'&&held){if(ty<TOP&&name){B.send(held.map(i=>i.id+':'+i.v).join(','));note='در حال ارسال…';fly=1;sel.clear()}held=null}
+  st=A.p},40);
+}catch(e){note=e.name+' '+e.message}
 </script>
